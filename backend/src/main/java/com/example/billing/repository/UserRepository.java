@@ -1,0 +1,38 @@
+package com.example.billing.repository;
+
+import java.util.Optional;
+
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import com.example.billing.model.User;
+
+@Repository
+public class UserRepository {
+	private static final String SELECT_USER = """
+			SELECT id, email, password_hash, user_id, name, enabled, cycle_start_day, role
+			FROM app_user
+			""";
+
+	private static final RowMapper<User> USER_MAPPER = (row, index) -> new User(
+			row.getLong("id"), row.getString("email"), row.getString("password_hash"),
+			row.getString("user_id"), row.getString("name"), row.getBoolean("enabled"),
+			row.getInt("cycle_start_day"), row.getString("role"));
+
+	private final JdbcClient db;
+
+	public UserRepository(JdbcClient db) {
+		this.db = db;
+	}
+
+	public Optional<User> findByUserId(String userId) {
+		return db.sql(SELECT_USER + "WHERE user_id = ?")
+				.param(userId).query(USER_MAPPER).optional();
+	}
+
+	public Optional<User> findByEmail(String email) {
+		return db.sql(SELECT_USER + "WHERE lower(email) = lower(?)")
+				.param(email).query(USER_MAPPER).optional();
+	}
+}

@@ -1,0 +1,36 @@
+server:
+  port: 8080
+  ssl:
+    enabled: true
+    certificate: file:${user.home}/.certs/localhost.pem
+    certificate-private-key: file:${user.home}/.certs/localhost-key.pem
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+        
+spring:
+  config:
+    # Reads OPENAI_API_KEY (and any other KEY=value lines) from backend/.env when it exists.
+    import: "optional:file:./.env[.properties]"
+  main:
+    banner-mode: "off"
+  application:
+    name: billing
+  datasource:
+    url: "jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:telcom_billing}"
+    username: "${DB_USERNAME}"
+    password: "${DB_PASSWORD}"
+
+billing:
+  explanation:
+    # OpenAI model that writes bill explanations. The API key is OPENAI_API_KEY, from backend/.env or the environment.
+    model: gpt-5.4-mini
+    timeout: 30s
+    
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}

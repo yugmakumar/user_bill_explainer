@@ -1,0 +1,471 @@
+import { useContext, useEffect, useState } from 'react'
+import { logout, generateBill, fetchIssuedBill, fetchBillHistory, useBill, useBillHistoryBefore, useLatestBills, usePlan } from '../api/bills.js'
+
+import PayNow from '../components/PayNow.jsx'
+import { AttemptContext, newAttemptId } from '../api/attempt.js'
+
+const monthLabel = (month, includeYear = true, style = 'long') => new Intl.DateTimeFormat('en-US', {
+  month: style, year: includeYear ? 'numeric' : undefined, timeZone: 'UTC',
+}).format(new Date(month + '-01T00:00:00Z'))
+
+const billDate = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+})
+
+function cycleRange({ cycleStart, cycleEnd }) {
+  if (!cycleStart || !cycleEnd) return 'Dates unavailable'
+  return `${billDate.format(new Date(cycleStart))} – ${billDate.format(new Date(cycleEnd))}`
+}
+
+function issueDates(bill) {
+  const issued = bill.issuedAt && new Date(bill.issuedAt)
+  const due = issued && new Date(issued)
+  if (due) due.setUTCDate(due.getUTCDate() + 15)
+
+  return { issued, due }
+}
+
+function BillDates({ bill }) {
+  const { issued, due } = issueDates(bill)
+  return <dl className="bill-dates">
+    {issued && <>
+      <div><dt>Issue date</dt><dd>{billDate.format(issued)}</dd></div>
+      <div><dt>Due date</dt><dd>{billDate.format(due)}</dd></div>
+    </>}
+    <div className="cycle"><dt>Billing cycle</dt><dd>{cycleRange(bill)}</dd></div>
+  </dl>
+}
+
+const charges = [
+  ['planFee', 'Plan fee'],
+  ['extraDataCharge', 'Extra data', 'extraData', 'GB'],
+  ['extraCallCharge', 'Extra calls', 'extraCalls', 'min'],
+  ['roamingCharge', 'Roaming', 'roaming', 'day'],
+]
+
+function currencyFormatter(currency) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2,
+  }).format
+}
+
+function PlanCard({ planId }) {
+  const [attempt, setAttempt] = useState(0)
+  const plan = usePlan(planId, attempt)
+  if (!plan.data) return <section className="card" role="status">
+    {plan.status === 'loading' ? 'Loading plan…' : <>Plan details could not be loaded.
+      <button onClick={() => setAttempt(value => value + 1)}>Retry</button></>}
+  </section>
+
+  const data = plan.data
+  const money = currencyFormatter(data.currency)
+  return <section className="card overview-card">
+    <h2>Your plan</h2>
+    <p className="headline">{money(data.monthlyPlanFee)} <small>/ month</small></p>
+    <dl className="allowances">
+      <div><dt>Data</dt><dd>{data.includedDataGb} GB</dd></div>
+      <div><dt>Calls</dt><dd>{data.includedCallMinutes} minutes</dd></div>
+    </dl>
+    <details>
+      <summary className="action">View Details</summary>
+      <dl>
+        <div><dt>Extra data</dt><dd>{money(data.extraDataRatePerGb)} / GB</dd></div>
+        <div><dt>Extra calls</dt><dd>{money(data.extraCallRatePerMinute)} / minute</dd></div>
+        <div><dt>Roaming</dt><dd>{money(data.roamingRatePerDay)} / day</dd></div>
+      </dl>
+    </details>
+  </section>
+}
+
+function GetPdf({ bill: currentBill, historyEntry }) {
+  const attemptId = useContext(AttemptContext)
+  const [status, setStatus] = useState('ready')
+
+  async function download() {
+    setStatus('loading')
+    try {
+      const bill = historyEntry ? await fetchIssuedBill(historyEntry, attemptId) : currentBill
+      const { createBillPdf } = await import('../billPdf.js')
+      const { issued, due } = issueDates(bill)
+      const bytes = await createBillPdf(bill, {
+        cycle: cycleRange(bill), issued: billDate.format(issued), due: billDate.format(due), charges,
+      })
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${bill.billId}.pdf`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setStatus('ready')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  return <>
+    <button type="button" className={historyEntry ? 'pdf-icon' : 'action primary'}
+      onClick={download} disabled={status === 'loading'}
+      aria-label={historyEntry ? `Download PDF for ${historyEntry.billId}` : undefined}>
+      {historyEntry ? <svg width="21" height="22.5" viewBox="0 0 28 30" aria-hidden="true">
+        <path d="M5 2h11l7 7v18H5z M16 2v8h7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <text x="14" y="21" textAnchor="middle" fontSize="8" fontWeight="bold" fill="currentColor">PDF</text>
+      </svg> : 'Get PDF'}
+    </button>
+    {status === 'error' && <small role="alert">Download failed. Tap again to retry.</small>}
+  </>
+}
+
+
+function amountPayable(bill) {
+  return bill.paymentStatus === 'PAID' ? 0 : bill.totalAmount
+}
+
+function BillCard({ bill, refreshBill, showViewBill = false }) {
+  return <section className="card overview-card">
+    <div className="summary-heading">
+      <h2>{bill.billStatus === 'ESTIMATE' ? 'Estimated charges' : 'Amount payable'}</h2>
+      <span className="status" data-status={bill.paymentStatus}>{(bill.paymentStatus ?? 'Estimate').toLowerCase()}</span>
+    </div>
+    <p className="headline">{currencyFormatter(bill.currency)(amountPayable(bill))}</p>
+    {bill.explanation && <p className="bill-explanation">{bill.explanation}</p>}
+    <BillDates bill={bill} />
+    <div className="bill-actions">
+      {showViewBill && <a className="action primary" href="#bill">View Bill</a>}
+      <PayNow key={bill.billId} bill={bill} refreshBill={refreshBill} />
+      {!showViewBill && bill.billStatus === 'ISSUED' && <GetPdf bill={bill} />}
+    </div>
+  </section>
+}
+
+const historyStep = 4
+
+const trendFilterLabels = { extraDataCharge: 'Data', extraCallCharge: 'Calls', roamingCharge: 'Roaming' }
+
+function BillTrend({ bills, currentBill }) {
+  const [activeMonth, setActiveMonth] = useState(null)
+  const [included, setIncluded] = useState({ extraDataCharge: true, extraCallCharge: true, roamingCharge: true })
+  const visibleCharges = charges.filter(([key]) => key === 'planFee' || included[key])
+  const latest = new Date(bills[0].billingMonth + '-01T00:00:00Z')
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(latest)
+    date.setUTCMonth(date.getUTCMonth() - 5 + index)
+    const month = date.toISOString().slice(0, 7)
+    const bill = bills.find(entry => entry.billingMonth === month)
+    let amount = null
+    if (bill?.breakdown) {
+      amount = visibleCharges.reduce((sum, [key]) => sum + bill.breakdown[key], 0)
+    } else if (bill && visibleCharges.length === charges.length) {
+      amount = bill.totalAmount
+    }
+    return { month, date, bill, amount }
+  })
+  const planFee = currentBill.breakdown.planFee
+  const max = Math.max(1, planFee, ...months.map(({ bill }) => bill?.totalAmount ?? 0))
+
+  return <section className="card">
+    <h2>Bill trend</h2>
+    <p className="plan-line-label">Current plan fee · {currencyFormatter(currentBill.currency)(planFee)}</p>
+    <div className="trend-chart">
+      <ol className="bill-trend" style={{ '--plan-ratio': planFee / max }}>
+        {months.map(({ month, date, bill, amount }) => <li key={month}>
+          {amount !== null ? <button type="button" className="trend-column"
+            aria-label={`${monthLabel(month)}, total ${currencyFormatter(bill.currency)(amount)}. Show bill breakup`}
+            aria-expanded={activeMonth === month}
+            aria-describedby={activeMonth === month ? 'trend-breakup' : undefined}
+            onMouseEnter={() => setActiveMonth(month)} onMouseLeave={() => setActiveMonth(null)}
+            onFocus={() => setActiveMonth(month)} onBlur={() => setActiveMonth(null)}
+            onClick={() => setActiveMonth(month)}
+            onKeyDown={event => { if (event.key === 'Escape') setActiveMonth(null) }}>
+            <strong>{currencyFormatter(bill.currency)(amount)}</strong>
+            <span className="trend-bar" style={{ height: `${100 * amount / max}%` }} />
+          </button> : <span className="trend-missing">{bill ? 'Unavailable' : 'No bill'}</span>}
+          {bill && activeMonth === month && <div className="trend-breakup" id="trend-breakup" role="tooltip">
+            <b>{monthLabel(month)}</b>
+            {bill.breakdown ? <dl>{visibleCharges.map(([key, label]) => <div key={key}>
+              <dt>{label}</dt><dd>{currencyFormatter(bill.currency)(bill.breakdown[key])}</dd>
+            </div>)}</dl> : <p>Breakup unavailable.</p>}
+          </div>}
+          <time dateTime={month} aria-label={monthLabel(month)}>
+            {date.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })}
+            <small>{date.getUTCFullYear()}</small>
+          </time>
+        </li>)}
+      </ol>
+    </div>
+    <div className="trend-filters" role="group" aria-label="Charges included in bill trend">
+      {Object.entries(trendFilterLabels).map(([key, label]) => <label key={key}>
+        <input type="checkbox" checked={included[key]}
+          onChange={() => setIncluded(previous => ({ ...previous, [key]: !previous[key] }))} />
+        {label}
+      </label>)}
+    </div>
+  </section>
+}
+
+async function loadHistoryPage(before, signal, attemptId) {
+  const first = await fetchBillHistory(before, signal, attemptId)
+  // On first load, fetch enough history for the six-month chart and cache it for View more.
+  if (before || !first.nextBefore || first.bills.length >= 6) return first
+  const second = await fetchBillHistory(first.nextBefore, signal, attemptId)
+  return { bills: [...first.bills, ...second.bills], nextBefore: second.nextBefore }
+}
+
+function BillHistory({ currentBill, retry }) {
+  const attemptId = useContext(AttemptContext)
+  const [visibleCount, setVisibleCount] = useState(historyStep)
+  const [bills, setBills] = useState([])
+  const [nextBefore, setNextBefore] = useState(null)
+  const [request, setRequest] = useState({ before: null })
+  const [status, setStatus] = useState('loading')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadHistoryPage(request.before, controller.signal, attemptId).then(page => {
+      if (controller.signal.aborted) return
+      setBills(previous => [...previous, ...page.bills])
+      setNextBefore(page.nextBefore)
+      setStatus('ready')
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatus('error')
+    })
+    return () => controller.abort()
+  }, [request, attemptId])
+
+  const visibleBills = bills.slice(0, visibleCount)
+
+  function showMore() {
+    const count = visibleBills.length + historyStep
+    setVisibleCount(count)
+    if (count > bills.length && nextBefore) load(nextBefore)
+  }
+
+  function load(before) {
+    setStatus('loading')
+    setRequest({ before })
+  }
+
+  return <>
+    <section className="card">
+      <h2>Bill history</h2>
+      {bills.length > 0 && <table className="bill-history">
+        <thead><tr><th scope="col">Billing month</th><th scope="col">Bill amount</th></tr></thead>
+        <tbody>{visibleBills.map(bill => <tr key={bill.billId}>
+          <td><a href={bill.billingMonth === currentBill.billingMonth ? '#bill' : `#bill/${bill.billingMonth}`}>
+            {monthLabel(bill.billingMonth)}
+          </a></td>
+          <td>{currencyFormatter(bill.currency)(bill.totalAmount)} <GetPdf historyEntry={bill} /></td>
+        </tr>)}</tbody>
+      </table>}
+      {status === 'loading' && <p role="status">Loading bill history…</p>}
+      {status === 'error' && <p role="status">Could not load bill history.<button onClick={retry}>Retry</button></p>}
+      {status === 'ready' && !bills.length && <p>No issued bills.</p>}
+      <div className="history-actions">
+        {status === 'ready' && (visibleBills.length < bills.length || nextBefore) &&
+          <button onClick={showMore}>View more</button>}
+        {visibleBills.length > historyStep &&
+          <button disabled={status === 'loading'} onClick={() => setVisibleCount(Math.max(historyStep, visibleBills.length - historyStep))}>View less</button>}
+      </div>
+    </section>
+    {bills.length > 0 && <BillTrend bills={bills} currentBill={currentBill} />}
+  </>
+}
+
+function usageLabel(bill, detailKey, unit) {
+  const quantity = bill.breakdown[detailKey]?.quantity
+  if (quantity == null) return 'Unavailable'
+  return `${quantity} ${unit === 'day' && quantity !== 1 ? 'days' : unit}`
+}
+
+function BillChanges({ bill, prior, money }) {
+  const difference = bill.totalAmount - prior.totalAmount
+  const priorLabel = monthLabel(prior.billingMonth, false, 'short')
+  const changes = charges.map(([key, label, detailKey, unit]) => ({
+    key, label, detailKey, unit, delta: bill.breakdown[key] - prior.breakdown[key],
+  })).filter(change => change.delta !== 0 || change.key === 'roamingCharge')
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+  const usageLabels = { extraData: 'Data above plan', extraCalls: 'Calls above plan' }
+
+  return <section className="card insights">
+    <h2>Changes since {monthLabel(prior.billingMonth, false)}</h2>
+    <p>{difference === 0 ? `Your bill stayed at ${money(bill.totalAmount)}.` :
+      `Your bill went ${difference > 0 ? 'up' : 'down'} by ${money(Math.abs(difference))}, from ${money(prior.totalAmount)} to ${money(bill.totalAmount)}.`}</p>
+    {changes.length > 0 && <div className="comparison-scroll">
+      <table className="usage-comparison" aria-label="Usage and charge changes">
+        <thead><tr>
+          <th scope="col">Usage</th>
+          <th scope="col">{monthLabel(prior.billingMonth, true, 'short')}</th>
+          <th scope="col">{monthLabel(bill.billingMonth, true, 'short')}</th>
+          <th scope="col">Change from {priorLabel}</th>
+        </tr></thead>
+        <tbody>{changes.map(({ key, label, detailKey, unit, delta }) => <tr key={key}>
+          <th scope="row">{usageLabels[detailKey] ?? label}</th>
+          <td>{detailKey ? usageLabel(prior, detailKey, unit) : money(prior.breakdown[key])}</td>
+          <td>{detailKey ? usageLabel(bill, detailKey, unit) : money(bill.breakdown[key])}</td>
+          <td>{delta === 0 ? 'No change' : `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}`}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </section>
+}
+
+function BillView({ bill, previousBill, retry, refreshBill, historical }) {
+  const money = currencyFormatter(bill.currency)
+
+  return <>
+    <BillCard bill={bill} refreshBill={refreshBill} />
+    <section className="card">
+      <h2>Bill breakup</h2>
+      <dl>{charges.map(([key, label, detailKey, unit]) => {
+        const usage = bill.breakdown[detailKey]
+        return <div key={key}>
+          <dt>{label}{usage && <small className="charge-rate">
+            {usage.quantity} {unit === 'day' && usage.quantity !== 1 ? 'days' : unit} × {money(usage.unitRate)}/{unit}
+          </small>}</dt>
+          <dd>{money(bill.breakdown[key])}</dd>
+        </div>
+      })}
+        <div><dt><strong>Total bill amount</strong></dt><dd>{money(bill.totalAmount)}</dd></div>
+      </dl>
+    </section>
+    {previousBill && <BillChanges bill={bill} prior={previousBill} money={money} />}
+    {!historical && <BillHistory currentBill={bill} retry={retry} />}
+  </>
+}
+
+function HistoricalBill({ month, retry }) {
+  const [revision, setRevision] = useState(0)
+  const current = useBill(month, revision)
+  const history = useBillHistoryBefore(month)
+  if (!current.data) {
+    return <section className="card" role="status">
+      {current.status === 'loading' ? 'Loading your bill…' :
+        current.status === 'pending' ? 'Bill pending generation.' :
+        current.status === 'missing' ? 'No bill is available for this month.' : 'Your bill could not be loaded.'}
+      {current.status !== 'loading' && <button onClick={retry}>Try again</button>}
+    </section>
+  }
+
+  return <>
+    <BillView bill={current.data} previousBill={current.data.billStatus === 'ISSUED' && history.data?.bills[0]} historical retry={retry}
+      refreshBill={() => setRevision(value => value + 1)} />
+    {current.data.billStatus === 'ISSUED' && history.status === 'error' && <section className="card" role="status">
+      The previous bill could not be loaded for comparison.<button onClick={retry}>Retry</button>
+    </section>}
+  </>
+}
+
+function GenerateBill() {
+  const attemptId = useContext(AttemptContext)
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    try {
+      const result = await generateBill(month, attemptId)
+      setMessage(<>Generated {result.billId} (revision {result.revision}). <a href={`#bill/${month}`}>View bill</a></>)
+    } catch (error) {
+      setMessage(error instanceof TypeError ? 'Connection failed. Try again.' : error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form className="card" onSubmit={submit}>
+    <h2>Generate bill</h2>
+    <input type="month" value={month} onChange={event => setMonth(event.target.value)} required />
+    <button type="submit" className="action primary" disabled={busy || !month}>
+      {busy ? 'Generating…' : 'Generate'}
+    </button>
+    {message && <p role="status">{message}</p>}
+  </form>
+}
+
+function LatestBill({ detail, retry }) {
+  const [revision, setRevision] = useState(0)
+  const result = useLatestBills(revision)
+  if (result.status === 'loading') return <p role="status">Loading your bill…</p>
+  if (result.status !== 'ready') return <section className="card" role="status">
+    Your bill could not be loaded.<button onClick={retry}>Retry</button>
+  </section>
+  const { latestBill, previousBill } = result.data
+  if (!latestBill) return <p>No bills available.</p>
+
+  const refreshBill = () => setRevision(value => value + 1)
+  return detail
+    ? <BillView bill={latestBill} previousBill={previousBill} retry={retry} refreshBill={refreshBill} />
+    : <>
+        <PlanCard planId={latestBill.planId} />
+        <BillCard bill={latestBill} refreshBill={refreshBill} showViewBill />
+      </>
+}
+
+export default function Dashboard() {
+  const [hash, setHash] = useState(() => window.location.hash)
+  const selectedMonth = /^#bill\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(hash)?.[1]
+  const generate = hash === '#generate'
+  const detail = hash === '#bill' || Boolean(selectedMonth) || generate
+  useEffect(() => {
+    function navigate() {
+      setHash(window.location.hash)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  return <BillVisit key={hash} detail={detail} selectedMonth={selectedMonth} generate={generate} />
+}
+
+function BillVisit({ detail, selectedMonth, generate }) {
+  const [attemptId, setAttemptId] = useState(() => detail ? newAttemptId() : null)
+  const [retryCount, setRetryCount] = useState(0)
+  function retry() {
+    if (detail) setAttemptId(newAttemptId())
+    else setRetryCount(count => count + 1)
+  }
+  return <AttemptContext.Provider value={attemptId}>
+    <BillPage key={attemptId ?? retryCount} detail={detail} selectedMonth={selectedMonth} generate={generate} retry={retry} />
+  </AttemptContext.Provider>
+}
+
+function BillPage({ detail, selectedMonth, generate, retry }) {
+  const [logoutState, setLogoutState] = useState('idle')
+
+  async function handleLogout() {
+    setLogoutState('pending')
+    try {
+      await logout()
+      window.location.replace('/login')
+    } catch {
+      setLogoutState('error')
+    }
+  }
+
+  return <main>
+    <header>
+      <span className="signal" aria-hidden="true"><i/><i/><i/></span>Telecom billing
+      <button type="button" className="logout-button" title="Log out" aria-label="Log out"
+        disabled={logoutState === 'pending'} onClick={handleLogout}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M10 4H5v16h5M9 12h12m-5-5 5 5-5 5" />
+        </svg>
+      </button>
+    </header>
+    {logoutState === 'error' && <p role="alert">Could not log out. Please try again.</p>}
+    <div className="toolbar">
+      {detail && <a className="back-link" href={selectedMonth ? '#bill' : '#overview'}>
+        {selectedMonth ? 'Back to latest bill' : 'Back to overview'}
+      </a>}
+      {!detail && <h1>Postpaid</h1>}
+    </div>
+    {generate ? <GenerateBill /> : selectedMonth
+      ? <HistoricalBill month={selectedMonth} retry={retry} />
+      : <LatestBill detail={detail} retry={retry} />}
+  </main>
+}

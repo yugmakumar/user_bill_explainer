@@ -1,0 +1,111 @@
+main { max-width: 42rem; margin: auto; padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 3rem; }
+header { display: flex; align-items: center; gap: .65rem; padding-bottom: 1rem; border-bottom: 1px solid #cddad9; font-weight: 650; }
+.logout-button { display: grid; place-items: center; width: 44px; margin: 0 0 0 auto; padding: 0; }
+.signal { display: inline-flex; align-items: end; gap: 3px; background: #124d50; padding: .46rem; border-radius: .5rem; }
+.signal i { width: 4px; height: 6px; background: #adede0; border-radius: 2px; }
+.signal i:nth-child(2) { height: 11px; }
+.signal i:last-child { height: 16px; }
+.toolbar, .summary-heading, dl div { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.toolbar { margin: 1.4rem 0; flex-wrap: wrap; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.055em; }
+button { background: white; border: 1px solid #adc1bf; border-radius: .65rem; color: #193d40; min-height: 44px; cursor: pointer; padding: .5rem .8rem; }
+button { display: block; margin-top: .75rem; }
+h2 { font-size: 1.15rem; letter-spacing: -.025em; }
+.summary, .card { border-radius: 1.1rem; padding: clamp(1.1rem, 4vw, 1.6rem); margin-bottom: .85rem; }
+.summary { background: #124d50; color: white; position: relative; isolation: isolate; overflow: hidden; }
+.rings { position: absolute; inset: 0; z-index: -1; background: repeating-radial-gradient(circle at 115% 150%, transparent 0 24px, #ffffff12 25px 26px, transparent 27px 49px); }
+.summary h2 { font-size: 1rem; font-weight: 500; }
+.status { border-radius: 2rem; padding: .2rem .75rem; background: #fff1cd; color: #694819; text-transform: capitalize; font-size: .875rem; }
+.status[data-status="PAID" i] { background: #dcfce7; color: #166534; text-transform: uppercase; }
+.status[data-status="UNPAID" i] { text-transform: uppercase; }
+.amount { display: block; font-size: clamp(2.75rem, 10vw, 4rem); letter-spacing: -.055em; line-height: 1.2; margin: .5rem 0; }
+.summary p { color: #d5f3e9; }
+.card { background: white; border: 1px solid #d6e1df; }
+.insights { border-left: 4px solid #328077; }
+.comparison-scroll { overflow-x: auto; }
+.usage-comparison { width: 100%; border-collapse: collapse; margin-top: .6rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.usage-comparison th, .usage-comparison td { text-align: right; padding: .4rem .25rem; }
+.usage-comparison th:first-child { text-align: left; padding-left: 0; }
+.usage-comparison thead th { color: #50615e; }
+.usage-comparison tbody th { font-weight: 500; }
+.usage-comparison tbody tr { border-top: 1px solid #e3eae8; }
+dl { margin-top: .55rem; }
+dl div { padding: .65rem 0; border-bottom: 1px solid #e3eae8; }
+dl div:last-child { padding-bottom: 0; border: 0; }
+dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.overview-card {
+  --action-gap: .75rem;
+  background: linear-gradient(160deg, white 40%, #f8faf9);
+  box-shadow: 0 4px 16px #183b3310;
+}
+.overview-card h2 { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
+.headline { font-size: 2rem; font-weight: 700; letter-spacing: -.04em; }
+.headline small { font-size: 1rem; font-weight: 500; letter-spacing: normal; }
+.bill-explanation { font-size: .9rem; }
+.allowances { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.2rem 0; }
+.allowances div { display: block; border: 0; padding: 0; flex: 1; }
+.allowances dt { color: #50615e; font-size: .9rem; }
+.action { display: block; border: 1px solid #193d40; color: #193d40; border-radius: .65rem; padding: .65rem 1rem; text-align: center; text-decoration: none; cursor: pointer; font-weight: 600; list-style: none; }
+.action::-webkit-details-marker { display: none; }
+.action.primary { background: #193d40; color: white; }
+.overview-card summary.action { width: calc((100% - var(--action-gap)) / 2); }
+.overview-card .action { display: grid; place-items: center; min-height: 44px; }
+.bill-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--action-gap); margin-bottom: .4rem; }
+.bill-actions .action { width: 100%; }
+@media (max-width: 30rem) {
+  .overview-card summary.action { width: 100%; }
+  .bill-actions { grid-template-columns: 1fr; }
+}
+.bill-actions button:disabled { margin: 0; background: #e7eceb; border-color: #cdd6d5; color: #50615e; cursor: default; }
+.back-link { width: 100%; font-size: .9rem; color: #195d59; }
+
+.bill-dates { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin: 1rem 0; }
+.bill-dates div { display: block; border: 0; padding: 0; }
+.bill-dates dt { font-size: .9rem; }
+.bill-dates .cycle { grid-column: 1 / -1; }
+.bill-actions > :only-child { grid-column: 1 / -1; }
+
+.bill-history { width: 100%; border-collapse: collapse; margin-top: .55rem; font-variant-numeric: tabular-nums; }
+.bill-history td { text-align: left; padding: .55rem 0; border-bottom: 1px solid #e3eae8; }
+.bill-history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bill-history td:last-child { text-align: right; }
+
+.charge-rate { display: block; color: #50615e; font-size: .875rem; }
+.bill-actions button { margin-top: 0; }
+
+.pdf-icon { display: inline-grid; place-items: center; vertical-align: middle; width: 44px; height: 44px; margin: 0 0 0 .25rem; padding: 0; border: 0; background: transparent; color: #193d40; }
+.pdf-icon:disabled { opacity: .5; }
+.bill-history small[role="alert"] { display: block; }
+.history-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.trend-chart { position: relative; }
+.bill-trend { gap: .2rem; position: relative; --plot-height: 9rem; --plot-top: 1.5rem; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; margin: 1rem 0 0; list-style: none; text-align: center; }
+.trend-missing { display: grid; align-content: end; height: calc(var(--plot-top) + var(--plot-height)); }
+.trend-column { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; height: var(--plot-height); padding-top: var(--plot-top); box-sizing: content-box; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid #adc1bf; }
+.trend-bar { display: block; flex-shrink: 0; width: 55%; max-width: 2.5rem; background: #328077; border-radius: .3rem .3rem 0 0; }
+.bill-trend strong { font-size: .8rem; padding-bottom: .2rem; font-variant-numeric: tabular-nums; }
+.bill-trend time { display: block; margin-top: .4rem; font-size: .9rem; }
+.bill-trend small { display: block; color: #50615e; }
+
+.bill-trend::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--plot-top) + var(--plot-height) * (1 - var(--plan-ratio))); border-top: 2px dashed #a44b16; pointer-events: none; }
+.bill-trend strong { position: relative; z-index: 1; background: white; }
+.plan-line-label { margin-top: .4rem; font-size: .9rem; }
+.plan-line-label::before { content: ''; display: inline-block; width: 1.6rem; margin-right: .45rem; vertical-align: middle; border-top: 2px dashed #a44b16; }
+
+.trend-breakup { position: absolute; z-index: 2; bottom: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; padding: .6rem .9rem; border-radius: .65rem; background: #193d40; color: white; font-size: .875rem; text-align: left; pointer-events: none; }
+.trend-breakup dl { margin: .2rem 0 0; }
+.trend-breakup dl div { padding: .1rem 0; border: 0; gap: 1rem; }
+.trend-column[aria-expanded="true"] .trend-bar { background: #155951; }
+
+.trend-filters { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .65rem; }
+.trend-filters label { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; cursor: pointer; }
+.trend-filters input { accent-color: #155951; }
+
+.login-page { max-width: 30rem; padding-top: clamp(2rem, 12vh, 7rem); }
+.login-form { display: grid; gap: .5rem; }
+.login-form h1 { font-size: 2rem; margin-bottom: .75rem; }
+.login-form label { font-weight: 600; }
+.login-form input { width: 100%; min-height: 44px; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid #adc1bf; border-radius: .65rem; font: inherit; }
+.login-form [role="alert"] { color: #923423; }
+.login-form button:disabled { opacity: .6; cursor: default; }

@@ -1,0 +1,11 @@
+:root {
+  font: 100%/1.5 Inter, system-ui, sans-serif;
+  color: #162e32;
+  background: #f1f5f5;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p, dl, dd { margin: 0; }
+button, select { font: inherit; }
+:focus-visible { outline: 3px solid #1473ac; outline-offset: 3px; }

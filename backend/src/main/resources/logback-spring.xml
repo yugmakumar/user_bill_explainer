@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty name="logDirectory" source="billing.log.directory" defaultValue="logs"/>
+    <appender name="BILLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${logDirectory}/billing.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${logDirectory}/billing.%d{yyyy-MM-dd,UTC}.log.gz</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>[requestId=%X{requestId:-—}] [attemptId=%X{attemptId:-—}] ${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- Explanation generation gets its own file, rolled over daily like billing.log. -->
+    <appender name="EXPLANATION_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${logDirectory}/explanation.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${logDirectory}/explanation.%d{yyyy-MM-dd,UTC}.log.gz</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>[requestId=%X{requestId:-—}] [attemptId=%X{attemptId:-—}] ${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <logger name="com.example.billing.service.ExplanationServiceImpl" level="INFO" additivity="false">
+        <appender-ref ref="EXPLANATION_FILE"/>
+    </logger>
+    <appender name="PAYMENT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${logDirectory}/payment.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${logDirectory}/payment.%d{yyyy-MM-dd,UTC}.log.gz</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>[requestId=%X{requestId:-—}] [attemptId=%X{attemptId:-—}] ${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <logger name="com.example.billing.service.PaymentServiceImpl" level="INFO" additivity="false">
+        <appender-ref ref="PAYMENT_FILE"/>
+    </logger>
+    <logger name="com.example.billing.service.RazorpayGateway" level="INFO" additivity="false">
+        <appender-ref ref="PAYMENT_FILE"/>
+    </logger>
+    <!-- The OpenAI SDK: warnings and errors only, so request and response bodies are never written. -->
+    <logger name="com.openai" level="WARN" additivity="false">
+        <appender-ref ref="EXPLANATION_FILE"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="BILLING_FILE"/>
+    </root>
+</configuration>

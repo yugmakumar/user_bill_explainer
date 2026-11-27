@@ -1,0 +1,30 @@
+# Backend
+backend/target/
+/backend/src/main/resources/mock-data/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
+
+# Logs
+/backend/logs/
+*.log
+billing.????-??-??.log.gz
+payment.????-??-??.log.gz
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+
+# Local secrets (API keys). Copy backend/.env.example to backend/.env and fill it in.
+.env

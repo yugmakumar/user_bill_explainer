@@ -1,0 +1,204 @@
+package com.example.billing.service;
+
+import static com.example.billing.repository.IssuedBillFixture.sampleBills;
+import static com.example.billing.repository.IssuedBillFixture.stubBillStore;
+import java.time.YearMonth;
+import java.util.List;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import com.example.billing.model.Bill;
+import com.example.billing.repository.InMemoryExplanationRepository;
+import com.example.billing.repository.MockBillingRepository;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletion;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.openai.models.chat.completions.ChatCompletionMessage;
+import com.openai.models.moderations.Moderation;
+import com.openai.models.moderations.ModerationCreateParams;
+import com.openai.models.moderations.ModerationCreateResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class ExplanationServiceTests {
+	private final JsonMapper mapper = JsonMapper.builder().build();
+	private final OpenAIClient client = mock(OpenAIClient.class, RETURNS_DEEP_STUBS);
+	private InMemoryExplanationRepository history;
+	private ExplanationService service;
+	private Bill bill;
+
+	@BeforeEach
+	void setUp() {
+		history = spy(new InMemoryExplanationRepository());
+		service = new ExplanationServiceImpl(client, "requested-model", history);
+		var repository = spy(new MockBillingRepository(mapper, mock(JdbcClient.class)));
+		stubBillStore(repository, sampleBills(mapper));
+		bill = repository.findIssuedBill("CUST-001", YearMonth.of(2026, 10)).orElseThrow();
+	}
+
+	private ChatCompletion reply(String text) {
+		var choice = ChatCompletion.Choice.builder().index(0).finishReason(ChatCompletion.Choice.FinishReason.STOP)
+				.message(ChatCompletionMessage.builder().content(text).build()).build();
+		return ChatCompletion.builder().id("sample").created(1).model("returned-model").addChoice(choice).build();
+	}
+
+	private ModerationCreateResponse verdict(boolean flagged) {
+		var result = mock(Moderation.class);
+		when(result.flagged()).thenReturn(flagged);
+		var response = mock(ModerationCreateResponse.class);
+		when(response.results()).thenReturn(List.of(result));
+		return response;
+	}
+
+	@Test
+	void moderatesSavedTextAndUpdatesOverlappingAttemptsInPlace() throws Exception {
+		String firstText = " Your bill is ₹849. ";
+		String secondText = "Second response";
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class)))
+				.thenReturn(reply(firstText), reply(secondText));
+		var firstPending = new CountDownLatch(1);
+		var releaseFirst = new CountDownLatch(1);
+		var approved = verdict(false);
+		var flagged = verdict(true);
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenAnswer(call -> {
+			var request = call.getArgument(0, ModerationCreateParams.class);
+			var pending = history.attempts.get(history.attempts.size() - 1);
+			assertThat(pending.status()).isEqualTo("PENDING_MODERATION");
+			assertThat(pending.finishedAt()).isNull();
+			assertThat(request.input().asString()).isEqualTo(pending.explanation());
+			if (firstText.equals(request.input().asString())) {
+				firstPending.countDown();
+				assertThat(releaseFirst.await(5, TimeUnit.SECONDS)).isTrue();
+				return approved;
+			}
+			return flagged;
+		});
+		try (var executor = Executors.newSingleThreadExecutor()) {
+			var first = executor.submit(() -> service.explain(bill));
+			try {
+				assertThat(firstPending.await(5, TimeUnit.SECONDS)).isTrue();
+				var id = history.attempts.get(0).attemptId();
+				assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+				assertStatus(422);
+				assertThat(history.attempts.get(0).attemptId()).isEqualTo(id);
+				var second = history.attempts.get(1);
+				assertThat(second.attemptId()).isNotEqualTo(id);
+				assertThat(second.status()).isEqualTo("FAILED");
+				assertThat(second.errorCode()).isEqualTo("MODERATION_FLAGGED");
+				assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+			} finally {
+				releaseFirst.countDown();
+			}
+			first.get();
+		}
+		assertThat(history.attempts).hasSize(2);
+		var success = history.attempts.get(0);
+		assertThat(success.piiStatus()).isEqualTo("CLEAR");
+		assertThat(success.piiCheckVersion()).isEqualTo("v1");
+		assertThat(success.status()).isEqualTo("SUCCESS");
+		assertThat(success.model()).isEqualTo("returned-model");
+		assertThat(success.moderationModel()).isEqualTo("omni-moderation-latest");
+		assertThat(success.finishedAt()).isAfterOrEqualTo(success.startedAt());
+		assertThat(history.latestSuccessfulExplanation(bill.billId())).contains(firstText);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"reader@example.test, EMAIL",
+			"+91 98765-43210, INDIAN_MOBILE",
+			"ABCDE1234F, PAN",
+			"2345 6789 0124, AADHAAR",
+			"4111 1111 1111 1111, PAYMENT_CARD",
+			"CUST-987, USER_ID",
+			"BILL-2026-09-987, BILL_ID"
+	})
+	void blocksDetectedValuesBeforeSavingOrModerating(String value, PiiChecker.Category category) {
+		String replyText = "Your bill includes " + value + ".";
+		assertThat(PiiChecker.detect(replyText)).contains(category);
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply(replyText));
+		var logger = (Logger) LoggerFactory.getLogger(ExplanationServiceImpl.class);
+		var events = new ListAppender<ILoggingEvent>();
+		events.start();
+		logger.addAppender(events);
+		try {
+			assertStatus(422);
+		} finally {
+			logger.detachAppender(events);
+			events.stop();
+		}
+		assertThat(events.list).extracting(ILoggingEvent::getFormattedMessage)
+				.allSatisfy(message -> assertThat(message).doesNotContain(value));
+		assertThat(history.attempts.toString()).doesNotContain(value);
+		assertThat(history.attempts).hasSize(1);
+		var record = history.attempts.get(0);
+		assertThat(record.piiStatus()).isEqualTo("DETECTED");
+		assertThat(record.status()).isEqualTo("FAILED");
+		assertThat(record.errorCode()).isEqualTo("PII_DETECTED");
+		assertThat(record.explanation()).isNull();
+		assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+		verify(client, never()).moderations();
+	}
+
+	@Test
+	void allowsNormalBillingTextAndRejectsInvalidChecksumCandidatesAsMatches() {
+		assertThat(PiiChecker.detect("Your 2026-10 bill is ₹849, including ₹200 for roaming.")).isEmpty();
+		assertThat(PiiChecker.detect("4111111111111112 or 234567890125")).isEmpty();
+	}
+
+	@Test
+	void recordsUnavailableModerationAndKeepsAttemptHidden() {
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenThrow(new RuntimeException("timeout"));
+		assertStatus(503);
+		assertThat(history.attempts).hasSize(1);
+		assertThat(history.attempts.get(0).errorCode()).isEqualTo("MODERATION_UNAVAILABLE");
+		assertThat(history.attempts.get(0).status()).isEqualTo("FAILED");
+		assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+	}
+
+	@Test
+	void skipsModerationWhenGenerationFails() {
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenThrow(new RuntimeException());
+		assertStatus(503);
+		assertThat(history.attempts.get(0).status()).isEqualTo("FAILED");
+		verify(client, never()).moderations();
+	}
+
+	@Test
+	void skipsModerationWhenPendingSaveFails() {
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));
+		doThrow(new RuntimeException("insert failed")).when(history).append(any());
+		assertStatus(503);
+		assertThat(history.attempts).isEmpty();
+		verify(client, never()).moderations();
+	}
+
+	@Test
+	void keepsAttemptPendingWhenVerdictCannotBeSaved() {
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));
+		var approved = verdict(false);
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenReturn(approved);
+		doThrow(new RuntimeException("update failed")).when(history).finishModeration(any());
+		assertStatus(503);
+		assertThat(history.attempts.get(0).status()).isEqualTo("PENDING_MODERATION");
+		assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+	}
+
+	private void assertStatus(int status) {
+		assertThatThrownBy(() -> service.explain(bill)).isInstanceOfSatisfying(ResponseStatusException.class,
+				ex -> assertThat(ex.getStatusCode().value()).isEqualTo(status));
+	}
+}

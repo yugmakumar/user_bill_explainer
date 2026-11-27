@@ -1,0 +1,1171 @@
+[ {
+  "billId" : "BILL-2025-01-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-01",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-01-01",
+  "cycleEnd" : "2025-01-31",
+  "issuedAt" : "2025-02-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 9,
+    "callMinutesUsed" : 78,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-02-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-02",
+  "currency" : "INR",
+  "totalAmount" : 623,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 100,
+    "extraCallCharge" : 24,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 2,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 12,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-02-01",
+  "cycleEnd" : "2025-02-28",
+  "issuedAt" : "2025-03-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 14,
+    "callMinutesUsed" : 112,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-03-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-03",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-03-01",
+  "cycleEnd" : "2025-03-31",
+  "issuedAt" : "2025-04-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 11,
+    "callMinutesUsed" : 95,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-04-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-04",
+  "currency" : "INR",
+  "totalAmount" : 757,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 150,
+    "extraCallCharge" : 8,
+    "roamingCharge" : 100,
+    "extraData" : {
+      "quantity" : 3,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 4,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 1,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-04-01",
+  "cycleEnd" : "2025-04-30",
+  "issuedAt" : "2025-05-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 15,
+    "callMinutesUsed" : 104,
+    "roamingDays" : 1
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-05-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-05",
+  "currency" : "INR",
+  "totalAmount" : 549,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 50,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 1,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-05-01",
+  "cycleEnd" : "2025-05-31",
+  "issuedAt" : "2025-06-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 13,
+    "callMinutesUsed" : 88,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-06-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-06",
+  "currency" : "INR",
+  "totalAmount" : 763,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 64,
+    "roamingCharge" : 200,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 32,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-06-01",
+  "cycleEnd" : "2025-06-30",
+  "issuedAt" : "2025-07-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 10,
+    "callMinutesUsed" : 132,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-07-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-07",
+  "currency" : "INR",
+  "totalAmount" : 1085,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 250,
+    "extraCallCharge" : 36,
+    "roamingCharge" : 300,
+    "extraData" : {
+      "quantity" : 5,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 18,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 3,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-07-01",
+  "cycleEnd" : "2025-07-31",
+  "issuedAt" : "2025-08-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 17,
+    "callMinutesUsed" : 118,
+    "roamingDays" : 3
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-08-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-08",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-08-01",
+  "cycleEnd" : "2025-08-31",
+  "issuedAt" : "2025-09-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 12,
+    "callMinutesUsed" : 96,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-09-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-09",
+  "currency" : "INR",
+  "totalAmount" : 715,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 100,
+    "extraCallCharge" : 16,
+    "roamingCharge" : 100,
+    "extraData" : {
+      "quantity" : 2,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 8,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 1,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-09-01",
+  "cycleEnd" : "2025-09-30",
+  "issuedAt" : "2025-10-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 14,
+    "callMinutesUsed" : 108,
+    "roamingDays" : 1
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-10-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-10",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-10-01",
+  "cycleEnd" : "2025-10-31",
+  "issuedAt" : "2025-11-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 11,
+    "callMinutesUsed" : 92,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-11-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-11",
+  "currency" : "INR",
+  "totalAmount" : 847,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 200,
+    "extraCallCharge" : 48,
+    "roamingCharge" : 100,
+    "extraData" : {
+      "quantity" : 4,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 24,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 1,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-11-01",
+  "cycleEnd" : "2025-11-30",
+  "issuedAt" : "2025-12-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 16,
+    "callMinutesUsed" : 124,
+    "roamingDays" : 1
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2025-12-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2025-12",
+  "currency" : "INR",
+  "totalAmount" : 751,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 50,
+    "extraCallCharge" : 2,
+    "roamingCharge" : 200,
+    "extraData" : {
+      "quantity" : 1,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 1,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2025-12-01",
+  "cycleEnd" : "2025-12-31",
+  "issuedAt" : "2026-01-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 13,
+    "callMinutesUsed" : 101,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-01-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-01",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-01-01",
+  "cycleEnd" : "2026-01-31",
+  "issuedAt" : "2026-02-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 10,
+    "callMinutesUsed" : 85,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-02-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-02",
+  "currency" : "INR",
+  "totalAmount" : 619,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 100,
+    "extraCallCharge" : 20,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 2,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 10,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-02-01",
+  "cycleEnd" : "2026-02-28",
+  "issuedAt" : "2026-03-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 14,
+    "callMinutesUsed" : 110,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-03-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-03",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-03-01",
+  "cycleEnd" : "2026-03-31",
+  "issuedAt" : "2026-04-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 12,
+    "callMinutesUsed" : 95,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-04-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-04",
+  "currency" : "INR",
+  "totalAmount" : 909,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 200,
+    "extraCallCharge" : 10,
+    "roamingCharge" : 200,
+    "extraData" : {
+      "quantity" : 4,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 5,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-04-01",
+  "cycleEnd" : "2026-04-30",
+  "issuedAt" : "2026-05-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 16,
+    "callMinutesUsed" : 105,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-05-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-05",
+  "currency" : "INR",
+  "totalAmount" : 549,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 50,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 1,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-05-01",
+  "cycleEnd" : "2026-05-31",
+  "issuedAt" : "2026-06-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 13,
+    "callMinutesUsed" : 90,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-06-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-06",
+  "currency" : "INR",
+  "totalAmount" : 669,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 70,
+    "roamingCharge" : 100,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 35,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 1,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-06-01",
+  "cycleEnd" : "2026-06-30",
+  "issuedAt" : "2026-07-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 11,
+    "callMinutesUsed" : 135,
+    "roamingDays" : 1
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-07-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-07",
+  "currency" : "INR",
+  "totalAmount" : 1139,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 300,
+    "extraCallCharge" : 40,
+    "roamingCharge" : 300,
+    "extraData" : {
+      "quantity" : 6,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 20,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 3,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-07-01",
+  "cycleEnd" : "2026-07-31",
+  "issuedAt" : "2026-08-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 18,
+    "callMinutesUsed" : 120,
+    "roamingDays" : 3
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-08-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-08",
+  "currency" : "INR",
+  "totalAmount" : 499,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 0,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 0,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-08-01",
+  "cycleEnd" : "2026-08-31",
+  "issuedAt" : "2026-09-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 12,
+    "callMinutesUsed" : 100,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-09-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-09",
+  "currency" : "INR",
+  "totalAmount" : 599,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 50,
+    "extraCallCharge" : 50,
+    "roamingCharge" : 0,
+    "extraData" : {
+      "quantity" : 1,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 25,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-09-01",
+  "cycleEnd" : "2026-09-30",
+  "issuedAt" : "2026-10-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 13,
+    "callMinutesUsed" : 125,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-10-001",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-10",
+  "currency" : "INR",
+  "totalAmount" : 849,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499,
+    "extraDataCharge" : 150,
+    "extraCallCharge" : 0,
+    "roamingCharge" : 200,
+    "extraData" : {
+      "quantity" : 3,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-10-01",
+  "cycleEnd" : "2026-10-31",
+  "issuedAt" : "2026-11-01",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 15,
+    "callMinutesUsed" : 80,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-10-002",
+  "userId" : "CUST-002",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-10",
+  "currency" : "INR",
+  "totalAmount" : 749.0,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499.0,
+    "extraDataCharge" : 150.0,
+    "extraCallCharge" : 0.0,
+    "roamingCharge" : 100.0,
+    "extraData" : {
+      "quantity" : 3,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 1,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-09-22",
+  "cycleEnd" : "2026-10-21",
+  "issuedAt" : "2026-11-26",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 15,
+    "callMinutesUsed" : 75,
+    "roamingDays" : 1
+  },
+  "explanation" : null,
+  "revision" : 1
+}, {
+  "billId" : "BILL-2026-10-001-R2",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-10",
+  "currency" : "INR",
+  "totalAmount" : 849.0,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499.0,
+    "extraDataCharge" : 150.0,
+    "extraCallCharge" : 0.0,
+    "roamingCharge" : 200.0,
+    "extraData" : {
+      "quantity" : 3,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-10-01",
+  "cycleEnd" : "2026-10-31",
+  "issuedAt" : "2026-11-26",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 15,
+    "callMinutesUsed" : 80,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 2
+}, {
+  "billId" : "BILL-2026-10-001-R3",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-10",
+  "currency" : "INR",
+  "totalAmount" : 849.0,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499.0,
+    "extraDataCharge" : 150.0,
+    "extraCallCharge" : 0.0,
+    "roamingCharge" : 200.0,
+    "extraData" : {
+      "quantity" : 3,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 0,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 2,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-10-01",
+  "cycleEnd" : "2026-10-31",
+  "issuedAt" : "2026-11-26",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 15,
+    "callMinutesUsed" : 80,
+    "roamingDays" : 2
+  },
+  "explanation" : null,
+  "revision" : 3
+}, {
+  "billId" : "BILL-2026-09-001-R2",
+  "userId" : "CUST-001",
+  "planId" : "PLAN-499",
+  "billingMonth" : "2026-09",
+  "currency" : "INR",
+  "totalAmount" : 599.0,
+  "paymentStatus" : "UNPAID",
+  "breakdown" : {
+    "planFee" : 499.0,
+    "extraDataCharge" : 50.0,
+    "extraCallCharge" : 50.0,
+    "roamingCharge" : 0.0,
+    "extraData" : {
+      "quantity" : 1,
+      "unitRate" : 50.0
+    },
+    "extraCalls" : {
+      "quantity" : 25,
+      "unitRate" : 2.0
+    },
+    "roaming" : {
+      "quantity" : 0,
+      "unitRate" : 100.0
+    }
+  },
+  "cycleStart" : "2026-09-01",
+  "cycleEnd" : "2026-09-30",
+  "issuedAt" : "2026-11-26",
+  "billStatus" : "ISSUED",
+  "planTerms" : {
+    "monthlyPlanFee" : 499.0,
+    "includedDataGb" : 12,
+    "extraDataRatePerGb" : 50.0,
+    "includedCallMinutes" : 100,
+    "extraCallRatePerMinute" : 2.0,
+    "roamingRatePerDay" : 100.0
+  },
+  "usage" : {
+    "dataUsedGb" : 13,
+    "callMinutesUsed" : 125,
+    "roamingDays" : 0
+  },
+  "explanation" : null,
+  "revision" : 2
+} ]
