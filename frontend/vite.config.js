@@ -13,6 +13,7 @@ export default defineConfig(({ command }) => {
     const cert = readFileSync(join(certDir, 'localhost.pem'))
     const backend = {
       target: 'https://127.0.0.1:8080',
+      changeOrigin: true,
       agent: new Agent({
         ca: cert,
         allowPartialTrustChain: true,
@@ -20,6 +21,9 @@ export default defineConfig(({ command }) => {
     }
     config.server = {
       port: 5173,
+      allowedHosts: [
+        'https://unaired-bartender-radiantly.ngrok-free.dev'
+      ],      
       https: {
         key: readFileSync(join(certDir, 'localhost-key.pem')),
         cert,

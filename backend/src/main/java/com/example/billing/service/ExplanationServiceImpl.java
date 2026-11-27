@@ -59,6 +59,7 @@ public class ExplanationServiceImpl implements ExplanationService {
 
 	@Override
 	public void explain(Bill bill) {
+		// Give this explanation attempt its own ID so moderation can update the correct row.
 		var id = UUID.randomUUID();
 		var startedAt = Instant.now();
 		long start = System.nanoTime();

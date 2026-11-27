@@ -1,103 +1,101 @@
 # Telecom Billing Dashboard
 
-One repository with two apps:
+## 1. Application Overview
 
-- `backend/` — Java 21 Spring Boot API (Maven Wrapper)
-- `frontend/` — React dashboard (Vite, JavaScript)
+The dashboard helps telecom customers understand and pay their bills. It shows how the plan fee, extra data, extra call minutes, and roaming add up to the total. Customers can also see how their spending changes from month to month.
 
-Issued bills use mock data. Razorpay payment records use PostgreSQL.
+## 2. Live Demo
 
-## Set up local HTTPS (WSL)
+When the ngrok tunnel is running, sign in with the demo account. [Open the demo](https://unaired-bartender-radiantly.ngrok-free.dev)
 
-Spring Boot and Vite both read `~/.certs/localhost.pem` (certificate) and
-`~/.certs/localhost-key.pem` (private key). Before starting either app, place a
-certificate valid for both `localhost` and `127.0.0.1` at those paths and trust
-its issuing CA in the browser you use for the dashboard. If you browse from
-Windows, the CA must be trusted there too.
+- **Username** `amit@example.com`
+- **Password** `amit`
 
-Vite serves the dashboard over HTTPS and proxies `/api` and `/logout` to
-`https://127.0.0.1:8080`. It verifies the backend using the local certificate.
+To try it on your own computer, follow section 7 and open the [local dashboard](https://localhost:5173).
 
-## Run the backend (WSL)
+## 3. Key Features
 
-From the repository root:
+- See the latest bill, its payment status, and a breakdown of each charge.
+- Browse past bills, compare monthly charges, and download a bill as a PDF.
+- Read a short AI explanation of an issued bill when one is available.
+- Pay an issued bill through Razorpay Checkout.
+- Generate a bill for a completed billing cycle if your account has permission.
 
-```bash
-cd backend
-./mvnw spring-boot:run
-```
+## 4. Technology Stack
 
-The API listens on https://localhost:8080.
+| Part | Technology |
+| --- | --- |
+| Dashboard | React, JavaScript, and Vite |
+| PDF downloads | pdf-lib |
+| Backend | Java 21, Spring Boot, and Maven |
+| Sign-in | Spring Security |
+| Data storage | PostgreSQL with Spring JDBC |
+| Bill explanations | OpenAI API |
+| Payments | Razorpay Checkout and the Razorpay Java SDK |
 
-## Run the frontend (WSL)
+## 5. System Architecture
 
-From the repository root:
+The React dashboard sends requests to the Spring Boot API. During local development, Vite forwards requests for `/api` and `/logout` to the backend over HTTPS.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+The backend calculates charges from the customer's plan and daily usage. It stores accounts, plans, usage, issued bills, explanations, and payments in PostgreSQL. It calls OpenAI to explain a bill and Razorpay to create and check payments. Razorpay can also send payment updates directly to the backend.
 
-Open the dashboard at https://localhost:5173.
+## 6. Design Decisions
 
-## Authentication and authorization
+- **Keep the original charges.** Each issued bill stores the plan rates and usage used to calculate it. Generating the bill again creates a new revision, so the earlier figures remain available.
+- **Save the bill before asking for an explanation.** Customers can still view the bill if OpenAI is unavailable. A later request can retry a failed explanation or reuse a successful one.
+- **Reuse the payment order.** If a customer closes Checkout and tries again, the backend can reopen the pending order for that bill. If payment has already succeeded, it returns the saved result.
 
-Sign in at `/login` with the email and password of an enabled account. The form
-fetches a CSRF token from `GET /api/csrf` and submits it with the credentials to
-`POST /api/login`. Spring Security checks the stored password hash and uses a
-session cookie marked `Secure`, `HttpOnly`, and `SameSite=Lax`. After sign-in,
-the frontend copies the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header for
-POST requests, including `POST /logout` to end the session.
+## 7. Local Setup Instructions
 
-- Signed-in users can view their own bills, request explanations for issued bills, and pay their bills.
-- Spring Security resolves permissions at sign-in. The `ADMIN` role grants `BILL_GRANT`, which the backend requires for `POST /api/v1/me/bills/{month}/generate`. The dashboard reads the session permissions from `GET /api/me` to decide whether to show the generation control.
-- The Razorpay webhook accepts requests without a user session or CSRF token. The backend verifies the `X-Razorpay-Signature` header using the webhook secret.
+You need Java 21, Node.js 22.12 or later with npm, and PostgreSQL. Run the following steps on Linux or WSL. Start each command block in the project root.
 
-## AI bill explanations
+1. **Set up HTTPS.** Put a trusted local certificate at `~/.certs/localhost.pem` and its private key at `~/.certs/localhost-key.pem`. The certificate must cover both `localhost` and `127.0.0.1`. If you open the dashboard in a Windows browser, trust the issuing certificate authority in Windows too.
 
-Set `OPENAI_API_KEY` in `backend/.env` or the backend environment to enable
-explanations. The backend calculates and saves the bill, then asks OpenAI for
-a two-sentence explanation using only the billing month, currency, total, plan
-fee, and charges for extra data, calls, and roaming. The default model is
-`gpt-5.4-mini`, configured by `billing.explanation.model` in
-`backend/src/main/resources/application.yml`.
+2. **Set up storage and a login.** Create a PostgreSQL database. The default name is `telcom_billing`. On a fresh database, run the [billing script](backend/sql/billing.sql) once, then run the [payments script](backend/sql/payments.sql). Add an enabled user with a Spring Security password hash, a plan, and daily usage for that user and plan. Use the `ADMIN` role on the account if you want to generate its first bill.
 
-The backend checks the generated text for personal identifiers, then submits it
-to OpenAI's `omni-moderation-latest`. Only explanations that pass both checks
-are shown. If the key is missing or generation fails, the issued bill remains
-available. A signed-in user can retry with `POST /api/v1/me/bills/{month}/explanation`.
-If a successful explanation already exists, the backend reuses it.
+3. **Set the backend variables.** Copy the example file, then edit `backend/.env`.
 
-## Verify a build (WSL)
+   ```bash
+   cp -n backend/.env.example backend/.env
+   ```
 
-```bash
-cd backend
-./mvnw verify
-```
+   Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` for your database. Add `OPENAI_API_KEY` for bill explanations. For payments, add the Razorpay keys listed in section 9.
 
-```bash
-cd frontend
-npm install
-npm run build
-```
+4. **Start the backend.** The API listens on port 8080.
 
-## Razorpay backend
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run
+   ```
 
-Run [the payment schema](backend/sql/payments.sql) in the billing database before starting the backend.
-Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `backend/.env`.
-Use matching Razorpay test or live credentials, enable automatic capture, and configure the
-`payment.captured` webhook with the same webhook secret.
+5. **Start the dashboard in a second terminal.** Open the local dashboard on port 5173 and sign in with the account from step 2.
 
-- `POST /api/v1/bills/{billId}/payments` takes no body. Retries use the bill ID to resume the same
-  pending order or return the completed payment, including from another browser.
-  The response includes the order ID, public key ID, currency, amount in subunits and status.
-  Open Checkout only for a pending order.
-- `POST /api/v1/payments/confirm` accepts the three Checkout response fields
-  `razorpay_order_id`, `razorpay_payment_id` and `razorpay_signature` as JSON.
-  Authorization remains pending until capture. Failed Checkout attempts can retry on the same order.
-- `POST /api/v1/payments/webhook` receives signed Razorpay events. Capture updates the payment
-  once, including when the browser closes before confirmation. Issued bill reads use this payment status.
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
 
-The optional PostgreSQL concurrency test uses `PAYMENT_TEST_JDBC_URL`, `PAYMENT_TEST_DB_USER`
-and `PAYMENT_TEST_DB_PASSWORD` for a dedicated test database with permission to create schemas.
+To check the build, run `./mvnw verify` from `backend/` and `npm run build` from `frontend/`.
+
+## 8. Security and Authentication
+
+Customers sign in with an email address and password. Spring Security checks the stored password hash and uses a session cookie marked `Secure`, `HttpOnly`, and `SameSite=Lax`. The dashboard sends a CSRF token with actions such as signing in, starting a payment, and signing out. This helps block requests made by other sites on a customer's behalf.
+
+Customers can view and pay only their own bills. The backend also checks the `BILL_GRANT` permission before generating a bill. The `ADMIN` role grants this permission.
+
+The AI request includes only the billing month, currency, total, and charge amounts. Before showing an explanation, the backend checks the text for personal details and sends it to OpenAI for a content check.
+
+## 9. Payment Gateway Integration
+
+For local testing, set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to a matching pair of test keys. Enable automatic capture in Razorpay. Set up a webhook for the `payment.captured` event at your public HTTPS address followed by `/api/v1/payments/webhook`. Use the same webhook secret in Razorpay and in `RAZORPAY_WEBHOOK_SECRET` on the backend.
+
+1. The customer selects **Pay Now**. The backend checks who owns the bill and creates or reuses a Razorpay order for the full amount.
+2. Razorpay Checkout handles the payment. The backend checks the signature returned by Checkout and verifies the order, amount, currency, and payment status.
+3. The bill shows as paid once Razorpay confirms capture. A signed webhook can complete this step even if the customer closes the browser.
+
+## 10. Known Limitations
+
+- A fresh setup needs an account, a plan, and usage records. The dashboard has no sign-up screen.
+- An open billing cycle can show an estimate. Only a closed cycle with usage can have an issued bill.
+- Explanations and payments are available only for issued bills. Payments cover the full bill amount in one order.
