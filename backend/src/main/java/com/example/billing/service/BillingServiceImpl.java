@@ -73,7 +73,7 @@ public class BillingServiceImpl implements BillingService {
 		log.info("Bill revision saved: billId={} revision={}", bill.billId(), bill.revision());
 		String explanationStatus;
 		try {
-			explanationService.explainIfMissing(bill);
+			explanationService.explain(bill);
 			explanationStatus = "SUCCESS";
 		} catch (ResponseStatusException ex) {
 			explanationStatus = "FAILED";
