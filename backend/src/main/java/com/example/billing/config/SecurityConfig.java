@@ -1,5 +1,10 @@
 package com.example.billing.config;
 
+import static com.example.billing.security.RolePermissions.BILL_GRANT;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.web.csrf.CsrfException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,14 +20,18 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
 
 @Configuration
 public class SecurityConfig {
+	private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		var api = pathPattern("/api/**");
+		var generateBill = pathPattern(HttpMethod.POST, "/api/v1/me/bills/{month}/generate");
 		var webhook = pathPattern(HttpMethod.POST, "/api/v1/payments/webhook");
 
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(pathPattern(HttpMethod.GET, "/api/csrf"), webhook).permitAll()
+						.requestMatchers(generateBill).hasAuthority(BILL_GRANT)
 						.anyRequest().authenticated())
 				.formLogin(form -> form.loginPage("/login")
 						.loginProcessingUrl("/api/login")
@@ -32,6 +41,13 @@ public class SecurityConfig {
 				.exceptionHandling(errors -> errors
 						.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api)
 						.accessDeniedHandler((request, response, denied) -> {
+							if (generateBill.matches(request)) {
+								if (denied instanceof CsrfException) {
+									log.warn("Bill generation denied: CSRF validation failed");
+								} else {
+									log.warn("Bill generation denied: missing permission {}", BILL_GRANT);
+								}
+							}
 							// CSRF checks can reject a POST before the login entry point runs.
 							if (api.matches(request) && SecurityContextHolder.getContext().getAuthentication() == null) {
 								response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

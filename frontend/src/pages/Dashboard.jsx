@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { logout, generateBill, fetchIssuedBill, fetchBillHistory, useBill, useBillHistoryBefore, useLatestBills, usePlan } from '../api/bills.js'
+import { logout, generateBill, fetchIssuedBill, fetchBillHistory, useBill, useCurrentUser, useBillHistoryBefore, useLatestBills, usePlan } from '../api/bills.js'
 
 import PayNow from '../components/PayNow.jsx'
 import { AttemptContext, newAttemptId } from '../api/attempt.js'
@@ -406,6 +406,8 @@ function LatestBill({ detail, retry }) {
 }
 
 export default function Dashboard() {
+  const user = useCurrentUser()
+  const canGenerate = user.status === 'ready' && user.data.permissions.includes('BILL_GRANT')
   const [hash, setHash] = useState(() => window.location.hash)
   const selectedMonth = /^#bill\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(hash)?.[1]
   const generate = hash === '#generate'
@@ -418,10 +420,10 @@ export default function Dashboard() {
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
-  return <BillVisit key={hash} detail={detail} selectedMonth={selectedMonth} generate={generate} />
+  return <BillVisit key={hash} detail={detail} selectedMonth={selectedMonth} generate={generate} canGenerate={canGenerate} userStatus={user.status} />
 }
 
-function BillVisit({ detail, selectedMonth, generate }) {
+function BillVisit({ detail, selectedMonth, generate, canGenerate, userStatus }) {
   const [attemptId, setAttemptId] = useState(() => detail ? newAttemptId() : null)
   const [retryCount, setRetryCount] = useState(0)
   function retry() {
@@ -429,11 +431,11 @@ function BillVisit({ detail, selectedMonth, generate }) {
     else setRetryCount(count => count + 1)
   }
   return <AttemptContext.Provider value={attemptId}>
-    <BillPage key={attemptId ?? retryCount} detail={detail} selectedMonth={selectedMonth} generate={generate} retry={retry} />
+    <BillPage key={attemptId ?? retryCount} detail={detail} selectedMonth={selectedMonth} generate={generate} canGenerate={canGenerate} userStatus={userStatus} retry={retry} />
   </AttemptContext.Provider>
 }
 
-function BillPage({ detail, selectedMonth, generate, retry }) {
+function BillPage({ detail, selectedMonth, generate, canGenerate, userStatus, retry }) {
   const [logoutState, setLogoutState] = useState('idle')
 
   async function handleLogout() {
@@ -444,6 +446,14 @@ function BillPage({ detail, selectedMonth, generate, retry }) {
     } catch {
       setLogoutState('error')
     }
+  }
+
+  let generationPage
+  if (generate) {
+    if (userStatus === 'loading') generationPage = <p role="status">Checking access…</p>
+    else if (userStatus !== 'ready') generationPage = <p role="alert">Could not check access. Reload to try again.</p>
+    else if (canGenerate) generationPage = <GenerateBill />
+    else generationPage = <p role="alert">You don’t have permission to generate bills.</p>
   }
 
   return <main>
@@ -463,8 +473,9 @@ function BillPage({ detail, selectedMonth, generate, retry }) {
         {selectedMonth ? 'Back to latest bill' : 'Back to overview'}
       </a>}
       {!detail && <h1>Postpaid</h1>}
+      {!detail && canGenerate && <a href="#generate">Generate bill</a>}
     </div>
-    {generate ? <GenerateBill /> : selectedMonth
+    {generate ? generationPage : selectedMonth
       ? <HistoricalBill month={selectedMonth} retry={retry} />
       : <LatestBill detail={detail} retry={retry} />}
   </main>

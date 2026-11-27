@@ -118,6 +118,10 @@ export function usePlan(planId, attempt) {
   return useBillingResource(planId && `/api/v1/plans/${encodeURIComponent(planId)}`, attempt)
 }
 
+export function useCurrentUser() {
+  return useBillingResource('/api/me')
+}
+
 export function useLatestBills(attempt) {
   return useBillingResource(`${billsPath}/latest`, attempt)
 }

@@ -103,6 +103,30 @@ class BillControllerTests {
 	}
 
 	@Test
+	void checksBillGenerationPermissionFromCurrentSession() throws Exception {
+		String access = "/api/me";
+		mvc.perform(get(access)).andExpect(status().isUnauthorized());
+		// An invalid month lets us verify the admin reaches the controller without issuing a bill.
+		String generate = "/api/v1/me/bills/invalid/generate";
+		mvc.perform(post(generate)).andExpect(status().isUnauthorized());
+		var cookie = mvc.perform(authenticatedGet(access)).andExpect(status().isOk())
+				.andExpect(content().json("{\"permissions\":[]} ", org.springframework.test.json.JsonCompareMode.STRICT))
+				.andReturn().getResponse().getCookie("XSRF-TOKEN");
+		mvc.perform(post(generate).session(session).cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue()))
+				.andExpect(status().isForbidden());
+
+		var admin = new User(2L, "admin@example.test", HASH, "CUST-002", "Admin", true, 1, "USER, ADMIN");
+		doReturn(Optional.of(admin)).when(users).findByEmail(admin.email());
+		var adminLogin = mvc.perform(login(admin.email(), PASSWORD)).andExpect(redirectedUrl("/")).andReturn();
+		var adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+		var adminCookie = mvc.perform(get(access).session(adminSession)).andExpect(status().isOk())
+				.andExpect(content().json("{\"permissions\":[\"BILL_GRANT\"]}", org.springframework.test.json.JsonCompareMode.STRICT))
+				.andReturn().getResponse().getCookie("XSRF-TOKEN");
+		mvc.perform(post(generate).session(adminSession).cookie(adminCookie).header("X-XSRF-TOKEN", adminCookie.getValue()))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void rejectsInvalidCredentialsAndDisabledAccounts() throws Exception {
 		mvc.perform(login(EMAIL, "wrong-password")).andExpect(redirectedUrl("/login?error"));
 		mvc.perform(login("unknown@example.test", PASSWORD)).andExpect(redirectedUrl("/login?error"));

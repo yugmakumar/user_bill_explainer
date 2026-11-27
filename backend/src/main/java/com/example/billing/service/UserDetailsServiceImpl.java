@@ -1,6 +1,6 @@
 package com.example.billing.service;
 
-import java.util.Arrays;
+import com.example.billing.security.RolePermissions;
 
 import com.example.billing.model.User;
 import org.springframework.http.HttpStatus;
@@ -30,14 +30,11 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 	public UserDetails loadUserByUsername(String email) {
 		var account = users.findByEmail(email)
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
-		String[] roles = Arrays.stream(account.role().split(","))
-				.map(String::trim)
-				.filter(role -> !role.isEmpty())
-				.toArray(String[]::new);
+		// Resolve grants at login so the API and UI use the same session authorities.
 		return org.springframework.security.core.userdetails.User.withUsername(account.email())
 				.password(account.passwordHash())
 				.disabled(!Boolean.TRUE.equals(account.enabled()))
-				.roles(roles)
+				.authorities(RolePermissions.authoritiesFor(account.role()))
 				.build();
 	}
 }
