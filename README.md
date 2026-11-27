@@ -7,6 +7,17 @@ One repository with two apps:
 
 Issued bills use mock data. Razorpay payment records use PostgreSQL.
 
+## Set up local HTTPS (WSL)
+
+Spring Boot and Vite both read `~/.certs/localhost.pem` (certificate) and
+`~/.certs/localhost-key.pem` (private key). Before starting either app, place a
+certificate valid for both `localhost` and `127.0.0.1` at those paths and trust
+its issuing CA in the browser you use for the dashboard. If you browse from
+Windows, the CA must be trusted there too.
+
+Vite serves the dashboard over HTTPS and proxies `/api` and `/logout` to
+`https://127.0.0.1:8080`. It verifies the backend using the local certificate.
+
 ## Run the backend (WSL)
 
 From the repository root:
@@ -16,7 +27,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-The API listens on http://localhost:8080.
+The API listens on https://localhost:8080.
 
 ## Run the frontend (WSL)
 
@@ -28,7 +39,35 @@ npm install
 npm run dev
 ```
 
-The dashboard is served at http://localhost:5173.
+Open the dashboard at https://localhost:5173.
+
+## Authentication and authorization
+
+Sign in at `/login` with the email and password of an enabled account. The form
+fetches a CSRF token from `GET /api/csrf` and submits it with the credentials to
+`POST /api/login`. Spring Security checks the stored password hash and uses a
+session cookie marked `Secure`, `HttpOnly`, and `SameSite=Lax`. After sign-in,
+the frontend copies the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header for
+POST requests, including `POST /logout` to end the session.
+
+- Signed-in users can view their own bills, request explanations for issued bills, and pay their bills.
+- Spring Security resolves permissions at sign-in. The `ADMIN` role grants `BILL_GRANT`, which the backend requires for `POST /api/v1/me/bills/{month}/generate`. The dashboard reads the session permissions from `GET /api/me` to decide whether to show the generation control.
+- The Razorpay webhook accepts requests without a user session or CSRF token. The backend verifies the `X-Razorpay-Signature` header using the webhook secret.
+
+## AI bill explanations
+
+Set `OPENAI_API_KEY` in `backend/.env` or the backend environment to enable
+explanations. The backend calculates and saves the bill, then asks OpenAI for
+a two-sentence explanation using only the billing month, currency, total, plan
+fee, and charges for extra data, calls, and roaming. The default model is
+`gpt-5.4-mini`, configured by `billing.explanation.model` in
+`backend/src/main/resources/application.yml`.
+
+The backend checks the generated text for personal identifiers, then submits it
+to OpenAI's `omni-moderation-latest`. Only explanations that pass both checks
+are shown. If the key is missing or generation fails, the issued bill remains
+available. A signed-in user can retry with `POST /api/v1/me/bills/{month}/explanation`.
+If a successful explanation already exists, the backend reuses it.
 
 ## Verify a build (WSL)
 
