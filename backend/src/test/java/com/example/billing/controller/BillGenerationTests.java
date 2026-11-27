@@ -16,7 +16,7 @@ import java.time.ZoneId;
 import java.time.YearMonth;
 
 import com.example.billing.model.BillingCycle;
-import com.example.billing.repository.MockBillingRepository;
+import com.example.billing.repository.BillingRepositoryImpl;
 import com.example.billing.model.MonthlyUsage;
 import java.math.BigDecimal;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -59,7 +59,7 @@ class BillGenerationTests {
 
 	private MockMvc apiAt(String instant, ExplanationService explanationService) {
 		var mapper = JsonMapper.builder().build();
-		var repository = spy(new MockBillingRepository(mapper, mock(JdbcClient.class)));
+		var repository = spy(new BillingRepositoryImpl(mapper, mock(JdbcClient.class)));
 		bills = stubBillStore(repository, bills);
 		var month = YearMonth.of(2026, 10);
 		var cycle = BillingCycle.endingIn(month, 22);

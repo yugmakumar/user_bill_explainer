@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.example.billing.repository.MockBillingRepository;
+import com.example.billing.repository.BillingRepositoryImpl;
 import com.example.billing.model.MonthlyUsage;
 import com.example.billing.model.BillingCycle;
 import static org.mockito.Mockito.*;
@@ -45,7 +45,7 @@ class BillingServiceTests {
 	@BeforeEach
 	void setUp() {
 		var mapper = JsonMapper.builder().build();
-		repository = spy(new MockBillingRepository(mapper, mock(JdbcClient.class)));
+		repository = spy(new BillingRepositoryImpl(mapper, mock(JdbcClient.class)));
 		bills = stubBillStore(repository, List.of());
 		stubUsage("CUST-001", 9, 1, 13, 125, 0);
 		stubUsage("CUST-001", 10, 1, 15, 80, 2);

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.example.billing.model.Bill;
 import com.example.billing.repository.InMemoryExplanationRepository;
-import com.example.billing.repository.MockBillingRepository;
+import com.example.billing.repository.BillingRepositoryImpl;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.openai.client.OpenAIClient;
 import com.openai.models.chat.completions.ChatCompletion;
@@ -44,7 +44,7 @@ class ExplanationServiceTests {
 	void setUp() {
 		history = spy(new InMemoryExplanationRepository());
 		service = new ExplanationServiceImpl(client, "requested-model", history);
-		var repository = spy(new MockBillingRepository(mapper, mock(JdbcClient.class)));
+		var repository = spy(new BillingRepositoryImpl(mapper, mock(JdbcClient.class)));
 		stubBillStore(repository, sampleBills(mapper));
 		bill = repository.findIssuedBill("CUST-001", YearMonth.of(2026, 10)).orElseThrow();
 	}
@@ -63,6 +63,11 @@ class ExplanationServiceTests {
 		return response;
 	}
 
+	/**
+	 * Two explanations are saved for the same bill. The test simulates OpenAI moderation
+	 * marking the second explanation as potentially harmful while the first is still pending.
+	 * Both stay hidden until the first passes moderation, then only the first is shown.
+	 */
 	@Test
 	void moderatesSavedTextAndUpdatesOverlappingAttemptsInPlace() throws Exception {
 		String firstText = " Your bill is ₹849. ";
@@ -115,6 +120,7 @@ class ExplanationServiceTests {
 		assertThat(history.latestSuccessfulExplanation(bill.billId())).contains(firstText);
 	}
 
+	/** Checks that the service blocks personal details before it can store, log, or send them for moderation. */
 	@ParameterizedTest
 	@CsvSource({
 			"reader@example.test, EMAIL",
@@ -152,12 +158,14 @@ class ExplanationServiceTests {
 		verify(client, never()).moderations();
 	}
 
+	/** Checks that the privacy check allows normal bill text and numbers that fail the card or Aadhaar checksum. */
 	@Test
 	void allowsNormalBillingTextAndRejectsInvalidChecksumCandidatesAsMatches() {
 		assertThat(PiiChecker.detect("Your 2026-10 bill is ₹849, including ₹200 for roaming.")).isEmpty();
 		assertThat(PiiChecker.detect("4111111111111112 or 234567890125")).isEmpty();
 	}
 
+	/** Checks that a moderation timeout marks the attempt as failed and keeps the explanation hidden. */
 	@Test
 	void recordsUnavailableModerationAndKeepsAttemptHidden() {
 		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));
@@ -169,6 +177,7 @@ class ExplanationServiceTests {
 		assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
 	}
 
+	/** Checks that the service records a failed attempt and skips moderation when it cannot generate an explanation. */
 	@Test
 	void skipsModerationWhenGenerationFails() {
 		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenThrow(new RuntimeException());
@@ -177,6 +186,7 @@ class ExplanationServiceTests {
 		verify(client, never()).moderations();
 	}
 
+	/** Checks that the service skips moderation when it cannot save the pending explanation. */
 	@Test
 	void skipsModerationWhenPendingSaveFails() {
 		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));
@@ -186,6 +196,7 @@ class ExplanationServiceTests {
 		verify(client, never()).moderations();
 	}
 
+	/** Checks that the explanation stays pending and hidden when the service cannot save the moderation result. */
 	@Test
 	void keepsAttemptPendingWhenVerdictCannotBeSaved() {
 		when(client.chat().completions().create(any(ChatCompletionCreateParams.class))).thenReturn(reply("Sample"));

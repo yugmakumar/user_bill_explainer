@@ -15,11 +15,11 @@ import com.example.billing.model.MonthlyUsage;
 import com.example.billing.model.BillingCycle;
 
 @Repository
-public class MockBillingRepository implements BillingRepository {
+public class BillingRepositoryImpl implements BillingRepository {
 	private final ObjectMapper mapper;
 	private final JdbcClient db;
 
-	public MockBillingRepository(ObjectMapper mapper, JdbcClient db) {
+	public BillingRepositoryImpl(ObjectMapper mapper, JdbcClient db) {
 		this.mapper = mapper;
 		this.db = db;
 	}
