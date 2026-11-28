@@ -8,7 +8,7 @@ import java.util.Set;
 import com.example.billing.model.TelecomPlan;
 
 public record DashboardResponse(Set<String> permissions, List<PlanCard> plans) {
-	public record PlanCard(TelecomPlan plan, BillSummary latestBill) {}
+	public record PlanCard(TelecomPlan plan, DashboardBillSummary latestBill) {}
 
-	public record BillSummary(BigDecimal totalAmount, String currency, String paymentStatus, LocalDate dueDate) {}
+	public record DashboardBillSummary(BigDecimal totalAmount, String currency, String paymentStatus, LocalDate dueDate) {}
 }

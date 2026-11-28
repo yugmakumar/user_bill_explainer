@@ -118,15 +118,13 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public BillSummary getBillHistory(String email, YearMonth before, String planId, int count) {
+	public BillSummary getBillSummaryHistory(String email, YearMonth before, String planId, int count) {
 		if (count < 1 || count > BillingRepository.MAX_LATEST_BILLS) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "count must be between 1 and " + BillingRepository.MAX_LATEST_BILLS);
 		}
 		var account = users.getUserByEmail(email);
-		var page = repository.getBillsNewestFirst(account.userId(), before, count, planId, true);
-		var entries = page.stream().limit(count)
-				.map(b -> new BillSummary.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
-				.toList();
+		var page = repository.getBillSummariesNewestFirst(account.userId(), before, count, planId, true);
+		var entries = page.stream().limit(count).toList();
 		String nextBefore = page.size() > count ? page.get(count - 1).billingMonth() : null;
 		return new BillSummary(entries, nextBefore);
 	}

@@ -1,5 +1,6 @@
 package com.example.billing.repository;
 
+import com.example.billing.dto.BillSummary;
 import com.example.billing.model.Bill;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,6 +52,11 @@ public class IssuedBillFixture {
 					.values().stream().sorted(Comparator.comparing(Bill::billingMonth).reversed())
 					.limit(includeNext ? n + 1 : n).toList();
 		}).when(repository).getBillsNewestFirst(anyString(), any(), anyInt(), any(), anyBoolean());
+		doAnswer(call -> repository.getBillsNewestFirst(call.getArgument(0), call.getArgument(1), call.getArgument(2),
+				call.getArgument(3), call.getArgument(4)).stream()
+				.map(b -> new BillSummary.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
+				.toList()
+		).when(repository).getBillSummariesNewestFirst(anyString(), any(), anyInt(), any(), anyBoolean());
 		doAnswer(call -> {
 			Bill bill = call.getArgument(0);
 			bills.add(bill);

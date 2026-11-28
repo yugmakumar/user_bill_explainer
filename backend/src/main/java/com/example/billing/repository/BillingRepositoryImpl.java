@@ -14,7 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import com.example.billing.model.Bill;
-import com.example.billing.dto.DashboardResponse.BillSummary;
+import com.example.billing.dto.BillSummary;
+import com.example.billing.dto.DashboardResponse.DashboardBillSummary;
 import com.example.billing.model.MonthlyUsage;
 import com.example.billing.model.BillingCycle;
 
@@ -93,7 +94,36 @@ public class BillingRepositoryImpl implements BillingRepository {
 	}
 
 	@Override
-	public Map<String, BillSummary> findLatestBillSummaries(String userId, List<String> planIds) {
+	public List<BillSummary.Entry> getBillSummariesNewestFirst(String userId, YearMonth before, int n,
+			String planId, boolean includeNext) {
+		if (n < 1 || n > MAX_LATEST_BILLS) {
+			throw new IllegalArgumentException("n must be between 1 and " + MAX_LATEST_BILLS);
+		}
+		// Same selection as getBillsNewestFirst; only the summary fields leave the database.
+		return db.sql("""
+				SELECT DISTINCT ON (billing_month) bill_id, billing_month,
+				       (bill_snapshot ->> 'cycleStart')::date AS cycle_start,
+				       (bill_snapshot ->> 'totalAmount')::numeric AS total_amount,
+				       bill_snapshot ->> 'currency' AS currency,
+				       bill_snapshot -> 'breakdown' AS breakdown
+				FROM bills
+				WHERE user_id = :userId AND billing_month < :before
+				""" + PLAN_FILTER + """
+				ORDER BY billing_month DESC, revision DESC
+				LIMIT :limit
+				""").param("userId", userId).param("before", before == null ? "9999-12" : before.toString())
+				.param("planId", planId, java.sql.Types.VARCHAR).param("limit", includeNext ? n + 1 : n)
+				.query((row, index) -> {
+					var breakdown = row.getString("breakdown");
+					return new BillSummary.Entry(row.getString("bill_id"), row.getString("billing_month"),
+							row.getObject("cycle_start", LocalDate.class), row.getBigDecimal("total_amount"), row.getString("currency"),
+							breakdown == null ? null : mapper.readValue(breakdown, Bill.Breakdown.class));
+				})
+				.list();
+	}
+
+	@Override
+	public Map<String, DashboardBillSummary> getLatestBillSummariesForPlans(String userId, List<String> planIds) {
 		if (planIds.isEmpty()) return Map.of();
 		return db.sql("""
 				WITH latest AS (
@@ -110,10 +140,10 @@ public class BillingRepositoryImpl implements BillingRepository {
 				            THEN 'PAID' ELSE bill_snapshot ->> 'paymentStatus' END AS payment_status
 				FROM latest
 				""").param("userId", userId).param("planIds", planIds).query(rows -> {
-			var summaries = new HashMap<String, BillSummary>();
+			var summaries = new HashMap<String, DashboardBillSummary>();
 			while (rows.next()) {
 				var issued = rows.getObject("issued_at", LocalDate.class);
-				summaries.put(rows.getString("plan_id"), new BillSummary(rows.getBigDecimal("amount"),
+				summaries.put(rows.getString("plan_id"), new DashboardBillSummary(rows.getBigDecimal("amount"),
 						rows.getString("currency"), rows.getString("payment_status"), issued == null ? null : issued.plusDays(15)));
 			}
 			return summaries;

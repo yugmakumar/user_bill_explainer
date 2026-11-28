@@ -7,7 +7,8 @@ import java.util.Optional;
 
 
 import com.example.billing.model.Bill;
-import com.example.billing.dto.DashboardResponse.BillSummary;
+import com.example.billing.dto.BillSummary;
+import com.example.billing.dto.DashboardResponse.DashboardBillSummary;
 import com.example.billing.model.MonthlyUsage;
 
 public interface BillingRepository {
@@ -30,8 +31,15 @@ public interface BillingRepository {
 	 */
 	List<Bill> getBillsNewestFirst(String userId, YearMonth before, int n, String planId, boolean includeNext);
 
+	/**
+	 * Same selection and order as {@link #getBillsNewestFirst}, but reads only the summary fields
+	 * from the database instead of whole bills.
+	 */
+	List<BillSummary.Entry> getBillSummariesNewestFirst(String userId, YearMonth before, int n,
+			String planId, boolean includeNext);
+
 	/** Returns the latest issued bill summary for each requested plan that has one. */
-	Map<String, BillSummary> findLatestBillSummaries(String userId, List<String> planIds);
+	Map<String, DashboardBillSummary> getLatestBillSummariesForPlans(String userId, List<String> planIds);
 
 	/** Saves this bill revision. The caller sets the revision number. */
 	Bill appendRevision(Bill bill);

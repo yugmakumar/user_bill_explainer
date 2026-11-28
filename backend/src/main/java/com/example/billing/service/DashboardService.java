@@ -25,7 +25,7 @@ public class DashboardService {
 	public DashboardResponse getDashboard(String email, Set<String> permissions) {
 		var userId = users.getUserByEmail(email).userId();
 		var activePlans = plans.findActivePlansByUserId(userId);
-		var latestBills = bills.findLatestBillSummaries(userId, activePlans.stream().map(TelecomPlan::planId).toList());
+		var latestBills = bills.getLatestBillSummariesForPlans(userId, activePlans.stream().map(TelecomPlan::planId).toList());
 		var cards = activePlans.stream().map(plan -> new PlanCard(plan, latestBills.get(plan.planId()))).toList();
 		return new DashboardResponse(permissions, cards);
 	}

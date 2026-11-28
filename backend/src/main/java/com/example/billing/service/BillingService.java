@@ -69,7 +69,7 @@ public interface BillingService {
 	 * @return up to {@code count} summaries and a {@code nextBefore} month for fetching the next page.
 	 *         This month is {@code null} when the history is exhausted.
 	 */
-	BillSummary getBillHistory(String email, YearMonth before, String planId, int count);
+	BillSummary getBillSummaryHistory(String email, YearMonth before, String planId, int count);
 
 	/**
 	 * Looks up a telecom plan by its ID.

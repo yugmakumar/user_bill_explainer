@@ -50,7 +50,7 @@ public class BillController {
 	@GetMapping("/api/v1/me/bills/history")
 	public BillSummary getBillHistory(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String before,
 			@RequestParam(required = false) String planId, @RequestParam(defaultValue = "4") int count) {
-		return service.getBillHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before), planId, count);
+		return service.getBillSummaryHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before), planId, count);
 	}
 
 	@GetMapping("/api/v1/me/bills/{month}")

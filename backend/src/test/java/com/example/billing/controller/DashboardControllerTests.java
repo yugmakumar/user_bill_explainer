@@ -16,7 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.example.billing.dto.DashboardResponse.BillSummary;
+import com.example.billing.dto.DashboardResponse.DashboardBillSummary;
 import com.example.billing.model.TelecomPlan;
 import com.example.billing.model.User;
 import com.example.billing.repository.BillingRepository;
@@ -40,9 +40,9 @@ class DashboardControllerTests {
 		var due = LocalDate.of(2026, 12, 2);
 		when(users.getUserByEmail(account.email())).thenReturn(account);
 		when(plans.findActivePlansByUserId(account.userId())).thenReturn(activePlans);
-		when(bills.findLatestBillSummaries(account.userId(), planIds)).thenReturn(Map.of(
-				"A", new BillSummary(BigDecimal.TEN, "INR", "PAID", due),
-				"C", new BillSummary(BigDecimal.ONE, "INR", "UNPAID", due)));
+		when(bills.getLatestBillSummariesForPlans(account.userId(), planIds)).thenReturn(Map.of(
+				"A", new DashboardBillSummary(BigDecimal.TEN, "INR", "PAID", due),
+				"C", new DashboardBillSummary(BigDecimal.ONE, "INR", "UNPAID", due)));
 
 		mvc.perform(get("/api/v1/me/dashboard").principal(principal))
 				.andExpect(status().isOk())
