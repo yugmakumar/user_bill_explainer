@@ -4,66 +4,9 @@ The dashboard has two parts. A React app in the browser handles display and PDF 
 
 ## System Diagram
 
-```mermaid
-flowchart TB
-  subgraph Browser["Browser: React 19 + Vite"]
-    Pages["Login.jsx · Dashboard.jsx · PayNow.jsx"]
-    Api["api/bills.js<br/>fetch · CSRF header · trace ID"]
-    Pdf["billPdf.js<br/>PDF via pdf-lib"]
-    Pages --> Api
-    Pages --> Pdf
-  end
+![System diagram: the React app calls the Spring Boot API over HTTPS through the security filter chain. Controllers call services, services call repositories, and repositories use PostgreSQL. ExplanationServiceImpl calls OpenAI, RazorpayGateway calls Razorpay, and Razorpay sends signed webhooks to PaymentController.](system-architecture.svg)
 
-  subgraph Backend["Spring Boot API: Java 21, HTTPS :8080"]
-    Sec["RequestIdFilter + Spring Security<br/>form login · session cookie · CSRF · BILL_GRANT"]
-    subgraph Controllers
-      BC[BillController]
-      DC[DashboardController]
-      UC[UserController]
-      CC[CsrfController]
-      PC[PaymentController]
-    end
-    subgraph Services
-      BS[BillingServiceImpl]
-      DS[DashboardService]
-      US[UserDetailsServiceImpl]
-      PS[PaymentServiceImpl]
-      ES[ExplanationServiceImpl]
-      RG[RazorpayGateway]
-    end
-    subgraph Repositories["Repositories: Spring JDBC"]
-      BR[BillingRepositoryImpl]
-      PR[PlanRepository]
-      UR[UserRepository]
-      PayR[PaymentRepository]
-      ER[BillExplanationRepository]
-    end
-  end
-
-  DB[("PostgreSQL<br/>telcom_billing")]
-  OAI["OpenAI API<br/>Chat Completions · Moderations"]
-  RZP["Razorpay<br/>Checkout · Orders API · Webhooks"]
-
-  Api -- "HTTPS /api<br/>(Vite proxy in dev)" --> Sec
-  Sec --> Controllers
-  BC --> BS
-  DC --> DS
-  UC --> US
-  UC --> BS
-  PC --> PS
-  BS --> ES
-  PS --> RG
-  BS --> BR & PR & PayR & ER
-  DS --> BR & PR
-  US --> UR
-  PS --> BR & PayR
-  ES --> BR & ER
-  Repositories -- JDBC --> DB
-  ES -- "bill amounts only" --> OAI
-  RG -- "create order · fetch payment" --> RZP
-  Pages -. "opens Checkout" .-> RZP
-  RZP -. "signed webhook<br/>no session, no CSRF" .-> PC
-```
+The red strip is the security gate every request passes. The diagram shows each controller's main call path; the full set is under [Service Dependencies](#service-dependencies). The dashed line is the one route that skips sign-in: the Razorpay webhook, which is checked by its signature instead.
 
 | Part | What it does |
 | --- | --- |
@@ -79,7 +22,7 @@ flowchart TB
 Generating a bill saves a new revision first, so an OpenAI failure never blocks the bill. The explanation runs next, and every attempt is stored, whether it passed or failed.
 
 ```mermaid
-flowchart TB
+flowchart LR
   A["Bill revision saved<br/>BillingServiceImpl"] --> B["Build prompt<br/>month, currency, total, charges"]
   B --> C["Chat completion<br/>gpt-5.4-mini, 30 s timeout"]
   C --> D{PII check}
