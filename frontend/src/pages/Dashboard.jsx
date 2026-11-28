@@ -65,10 +65,9 @@ function DashboardOverview() {
 
   const { plans, permissions } = dashboard.data
   return <>
-    <div className="toolbar">
-      <a className="back-link" href="#bill">View latest bill</a>
-      {permissions.includes('BILL_GRANT') && <a className="generate-link" href="#generate">Generate bill</a>}
-    </div>
+    {permissions.includes('BILL_GRANT') && <div className="toolbar">
+      <a className="generate-link" href="#generate">Generate bill</a>
+    </div>}
     {plans.length ? <h2 className="service-heading">Your Services</h2> : <p className="card">No active plans.</p>}
     {plans.map(({ plan, latestBill }) => <PlanCard key={plan.planId} data={plan} latestBill={latestBill} today={today} />)}
   </>
