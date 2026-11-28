@@ -91,6 +91,25 @@ function PlanBillMessage({ bill, today }) {
   return <p className="plan-bill-message"><strong>{amount} bill generated. {payment}</strong></p>
 }
 
+const serviceIconPaths = {
+  postpaid: 'M5 20v-3M9.5 20v-6.5M14 20v-10M18.5 20V4',
+  prepaid: 'M6 2.5h7.5L18 7v14.5H6zM8.5 14.75h7M12 11v7.5M9.7 11h4.6a1.2 1.2 0 0 1 1.2 1.2v5.1a1.2 1.2 0 0 1-1.2 1.2H9.7a1.2 1.2 0 0 1-1.2-1.2v-5.1A1.2 1.2 0 0 1 9.7 11z',
+  wifi: 'M2.8 9.2a13.5 13.5 0 0 1 18.4 0M5.9 12.6a9 9 0 0 1 12.2 0M9 16a4.5 4.5 0 0 1 6 0M12 19.4h.01',
+}
+
+// A small icon tile for the service type; nothing for an unknown service.
+// Case, hyphens and spaces are ignored, so "Wi-Fi" and "wifi" match.
+function ServiceIcon({ service }) {
+  const path = serviceIconPaths[service?.toLowerCase().replace(/[^a-z]/g, '')]
+  if (!path) return null
+  return <span className="service-icon" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} />
+    </svg>
+  </span>
+}
+
 function PlanCard({ data, latestBill, today }) {
   const [, setSelectedPlan] = useContext(SelectedPlanContext)
   const money = currencyFormatter(data.currency)
@@ -99,13 +118,13 @@ function PlanCard({ data, latestBill, today }) {
     data.includedCallMinutes > 0 && `${data.includedCallMinutes} mins calls`,
   ].filter(Boolean)
   return <section className="card overview-card">
-    <h2>{data.service ?? 'Plan'}</h2>
+    <h2 className="service-title"><ServiceIcon service={data.service} />{data.service ?? 'Plan'}</h2>
     <p className="headline">{money(data.monthlyPlanFee)} <small>/ month + GST</small></p>
     {allowances.length > 0 && <p className="plan-summary">{allowances.join(' · ')}</p>}
     {latestBill && <PlanBillMessage bill={latestBill} today={today} />}
     <div className="bill-actions plan-actions">
       <a className="action" href={billPath('#plan', data.planId)} onClick={() => setSelectedPlan(data)}>View Plan</a>
-      <a className="action primary" href={billPath('#bill', data.planId)}>View Bill</a>
+      <a className="action primary" href={billPath('#bill', data.planId)} onClick={() => setSelectedPlan(data)}>View Bill</a>
     </div>
   </section>
 }
@@ -153,7 +172,7 @@ function PlanFeatures({ data }) {
     ['roaming', data.roamingRatePerDay, <><strong>{money(data.roamingRatePerDay)}/day</strong> roaming</>],
   ].filter(([, value]) => Number(value) > 0)
   return <section className="card plan-details">
-    {data.service && <h2>{data.service}</h2>}
+    {data.service && <h2 className="service-title"><ServiceIcon service={data.service} />{data.service}</h2>}
     <p className="plan-price">{money(data.monthlyPlanFee)}<span>/month</span></p>
     <p className="plan-tax">+ GST</p>
     {features.length > 0 && <>
@@ -210,14 +229,39 @@ function amountPayable(bill) {
   return bill.paymentStatus === 'PAID' ? 0 : bill.totalAmount
 }
 
+// The bill has no service name: use the plan picked on the overview, or load the plan.
+function useBillService(planId) {
+  const [selectedPlan] = useContext(SelectedPlanContext)
+  const known = selectedPlan?.planId === planId ? selectedPlan.service : null
+  const plan = usePlan(known ? null : planId, 0)
+  return known ?? plan.data?.service
+}
+
+// The bill explanation written by the AI model, under a label so customers know where it came from.
+function BillExplanation({ text }) {
+  return <div className="bill-explanation">
+    <p className="ai-label">
+      {/* A large four-point sparkle with a small one, the usual sign for AI-written content. */}
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z" />
+        <path d="M18 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+      </svg>
+      AI summary
+    </p>
+    <p>{text}</p>
+  </div>
+}
+
 function BillCard({ bill, refreshBill }) {
+  const service = useBillService(bill.planId)
   return <section className="card overview-card">
     <div className="summary-heading">
-      <h2>{bill.billStatus === 'ESTIMATE' ? 'Estimated charges' : 'Amount payable'}</h2>
+      <h2 className="service-title"><ServiceIcon service={service} />
+        {bill.billStatus === 'ESTIMATE' ? 'Estimated charges' : 'Amount payable'}</h2>
       <span className="status" data-status={bill.paymentStatus}>{(bill.paymentStatus ?? 'Estimate').toLowerCase()}</span>
     </div>
     <p className="headline">{currencyFormatter(bill.currency)(amountPayable(bill))}</p>
-    {bill.explanation && <p className="bill-explanation">{bill.explanation}</p>}
+    {bill.explanation && <BillExplanation text={bill.explanation} />}
     <BillDates bill={bill} />
     <div className="bill-actions">
       <PayNow key={bill.billId} bill={bill} refreshBill={refreshBill} />
@@ -597,7 +641,11 @@ function BillPage({ planId, detail, selectedMonth, generate, planPage, retry }) 
     {logoutState === 'error' && <p role="alert">Could not log out. Please try again.</p>}
     {detail && <div className="toolbar">
       <a className="back-link" href={selectedMonth ? billPath('#bill', planId) : '#overview'}>
-        {selectedMonth ? 'Back to latest bill' : 'Back to overview'}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m15 5-7 7 7 7" />
+        </svg>
+        {selectedMonth ? 'Latest bill' : 'Your services'}
       </a>
     </div>}
     {!detail ? <DashboardOverview /> : generate ? <GenerationPage retry={retry} />

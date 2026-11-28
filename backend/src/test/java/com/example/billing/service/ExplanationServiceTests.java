@@ -45,9 +45,9 @@ class ExplanationServiceTests {
 	@BeforeEach
 	void setUp() {
 		history = spy(new InMemoryExplanationRepository());
-		service = new ExplanationServiceImpl(client, "requested-model", history);
 		var repository = spy(new BillingRepositoryImpl(mapper, mock(JdbcClient.class)));
 		stubBillStore(repository, sampleBills(mapper));
+		service = new ExplanationServiceImpl(client, "requested-model", history, repository);
 		bill = repository.findIssuedBill("CUST-001", YearMonth.of(2026, 10)).orElseThrow();
 	}
 
@@ -160,6 +160,25 @@ class ExplanationServiceTests {
 		verify(client, never()).moderations();
 	}
 
+	/** Checks that a reply with a number not in the bill's facts is failed before it is saved or moderated. */
+	@Test
+	void blocksNumbersThatAreNotInTheFacts() {
+		// The October bill's total is ₹849.00; ₹894.00 appears nowhere in its facts.
+		when(client.chat().completions().create(any(ChatCompletionCreateParams.class)))
+				.thenReturn(reply("Your Oct 2026 bill is ₹894.00."));
+
+		assertStatus(503);
+
+		assertThat(history.attempts).hasSize(1);
+		var record = history.attempts.get(0);
+		assertThat(record.status()).isEqualTo("FAILED");
+		assertThat(record.errorCode()).isEqualTo("NUMBER_MISMATCH");
+		assertThat(record.piiStatus()).isEqualTo("CLEAR");
+		assertThat(record.explanation()).isNull();
+		assertThat(history.latestSuccessfulExplanation(bill.billId())).isEmpty();
+		verify(client, never()).moderations();
+	}
+
 	/** Checks that the privacy check allows normal bill text and numbers that fail the card or Aadhaar checksum. */
 	@Test
 	void allowsNormalBillingTextAndRejectsInvalidChecksumCandidatesAsMatches() {
@@ -225,7 +244,45 @@ class ExplanationServiceTests {
 		service.explain(bill);
 
 		assertThat(request.getValue().messages().getLast().asUser().content().asText()).isEqualTo(
-				"Month: Oct 2026. Total: ₹849.00. Plan: ₹499.00. Extra data: ₹150.00. Extra calls: ₹0.00. Roaming: ₹200.00.");
+				"""
+				Month: Oct 2026
+				Billing cycle: 1 Oct 2026 to 31 Oct 2026
+				Total: ₹849.00
+				Plan fee: ₹499.00
+				Data: 15 GB used of 12 GB included; 3 GB extra at ₹50.00 per GB = ₹150.00
+				Calls: 80 minutes used of 100 minutes included; no extra charge
+				Roaming: 2 days at ₹100.00 per day = ₹200.00
+				Last month (Sep 2026): total ₹599.00, with extra data ₹50.00, extra calls ₹50.00. \
+				This month's total is ₹250.00 higher
+				Changes from last month: roaming up ₹200.00, extra data up ₹100.00, extra calls down ₹50.00""");
+	}
+
+	@Test
+	void sendsExampleExplanationsBeforeTheBillAndGroupsLargeAmountsWithGst() {
+		var request = org.mockito.ArgumentCaptor.forClass(ChatCompletionCreateParams.class);
+		when(client.chat().completions().create(request.capture())).thenReturn(reply("Sample"));
+		var approved = verdict(false);
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenReturn(approved);
+		var charges = bill.breakdown();
+		var withTax = new Bill.Breakdown(charges.planFee(), charges.extraDataCharge(), charges.extraCallCharge(),
+				charges.roamingCharge(), charges.extraData(), charges.extraCalls(), charges.roaming(), charges.subtotal(),
+				charges.cgst(), charges.sgst(), new BigDecimal("15254.47"));
+		var largeBill = new Bill(bill.billId(), bill.userId(), bill.planId(), bill.billingMonth(), bill.currency(),
+				new BigDecimal("100001.5"), bill.paymentStatus(), withTax, bill.cycleStart(), bill.cycleEnd(),
+				bill.issuedAt(), bill.billStatus(), bill.planTerms(), bill.usage(), null, bill.revision());
+
+		service.explain(largeBill);
+
+		// System prompt, then three example user/assistant pairs, then the real bill.
+		var messages = request.getValue().messages();
+		assertThat(messages).hasSize(8);
+		assertThat(messages.get(0).isSystem()).isTrue();
+		for (int i = 1; i < 7; i += 2) {
+			assertThat(messages.get(i).isUser()).isTrue();
+			assertThat(messages.get(i + 1).isAssistant()).isTrue();
+		}
+		assertThat(messages.getLast().asUser().content().asText()).contains("Total: ₹1,00,001.50, including ₹15,254.47 GST")
+				.contains("This month's total is ₹99,402.50 higher");
 	}
 
 	@Test
@@ -242,6 +299,11 @@ class ExplanationServiceTests {
 		service.explain(wifiBill);
 
 		assertThat(request.getValue().messages().getLast().asUser().content().asText()).isEqualTo(
-				"Month: Oct 2026. Total: ₹849.00. Plan: ₹499.00. Extra data: ₹150.00.");
+				"""
+				Month: Oct 2026
+				Billing cycle: 1 Oct 2026 to 31 Oct 2026
+				Total: ₹849.00
+				Plan fee: ₹499.00
+				Data: 15 GB used of 3300 GB included; 3 GB extra at ₹50.00 per GB = ₹150.00""");
 	}
 }

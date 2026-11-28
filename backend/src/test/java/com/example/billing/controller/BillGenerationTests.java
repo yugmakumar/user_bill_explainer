@@ -28,6 +28,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import com.example.billing.repository.BillingRepository;
 import com.example.billing.service.ExplanationService;
 import com.example.billing.service.ExplanationServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -129,7 +130,8 @@ class BillGenerationTests {
 	@Test
 	void returnsServiceUnavailableWhenTheApiKeyIsMissing() throws Exception {
 		var history = explanationHistory;
-		var api = apiAt("2026-11-01T00:00:00Z", new ExplanationServiceImpl("", "test", Duration.ofSeconds(1), history));
+		var api = apiAt("2026-11-01T00:00:00Z", new ExplanationServiceImpl("", "test", Duration.ofSeconds(1), history,
+				mock(BillingRepository.class)));
 		api.perform(generateOctober()).andExpect(status().isOk())
 				.andExpect(jsonPath("$.billStatus").value("ISSUED"))
 				.andExpect(jsonPath("$.explanationStatus").value("FAILED"));

@@ -44,11 +44,15 @@ dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .overview-card :is(h1, h2) { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
 .headline { font-size: 2rem; font-weight: 700; letter-spacing: -.04em; }
 .headline small { font-size: 1rem; font-weight: 500; letter-spacing: normal; }
-.bill-explanation { font-size: .9rem; }
+.bill-explanation { font-size: .9rem; padding: .75rem .9rem; border-radius: .65rem; background: #f1f7f6; border-left: 3px solid #195d59; }
+.bill-explanation p { margin: 0; }
+.bill-explanation .ai-label { display: flex; align-items: center; gap: .35rem; margin-bottom: .35rem; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .055em; color: #195d59; }
 .action { display: block; border: 1px solid #193d40; color: #193d40; border-radius: .65rem; padding: .65rem 1rem; text-align: center; text-decoration: none; cursor: pointer; font-weight: 600; list-style: none; }
 .action::-webkit-details-marker { display: none; }
 .action.primary { background: #193d40; color: white; }
 .plan-details h2 { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
+.service-title { display: flex; align-items: center; gap: .55rem; }
+.service-icon { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: .5rem; background: #e3f0ee; color: #195d59; }
 .plan-price { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; }
 .plan-price span { font-weight: 600; }
 .plan-tax { margin: 0 0 1.5rem; color: #50615e; }
@@ -66,7 +70,8 @@ dd { font-weight: 600; font-variant-numeric: tabular-nums; }
   .bill-actions { grid-template-columns: 1fr; }
 }
 .bill-actions button:disabled { margin: 0; background: #e7eceb; border-color: #cdd6d5; color: #50615e; cursor: default; }
-.back-link { width: 100%; font-size: .9rem; color: #195d59; }
+.back-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; font-size: .95rem; font-weight: 600; color: #195d59; text-decoration: none; }
+.back-link:hover { text-decoration: underline; }
 
 .bill-dates { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin: 1rem 0; }
 .bill-dates div { display: block; border: 0; padding: 0; }

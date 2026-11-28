@@ -54,7 +54,9 @@ public class BillingServiceImpl implements BillingService {
 
 	@Override
 	public GenerationResult generateBill(String operatorEmail, String userId, String planId, YearMonth month) {
+		// The operator must be an enabled user; the result is not needed.
 		users.getUserByEmail(operatorEmail);
+		// The bill is for this user, who must still be active and own the chosen plan.
 		var account = users.getActiveUserById(userId);
 		if (plans.findActivePlansByUserId(userId).stream().noneMatch(plan -> plan.planId().equals(planId))) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select one of the user's active plans.");
@@ -63,9 +65,11 @@ public class BillingServiceImpl implements BillingService {
 		log.info("Bill generation started: month={}", month);
 		Bill bill;
 		try {
+			// Each generation saves a new revision; the first bill for a month is revision 1.
 			int revision = repository.findIssuedBill(account.userId(), month, planId).map(Bill::revision).orElse(0) + 1;
 			bill = repository.appendRevision(calculateIssuedBill(account, planId, month, revision));
 		} catch (ResponseStatusException ex) {
+			// For example, the billing cycle is still open.
 			log.warn("Bill generation rejected: month={} status={} reason={}", month, ex.getStatusCode().value(), ex.getReason());
 			throw ex;
 		} catch (NoSuchElementException ex) {
@@ -76,6 +80,8 @@ public class BillingServiceImpl implements BillingService {
 			throw ex;
 		}
 		log.info("Bill revision saved: billId={} revision={}", bill.billId(), bill.revision());
+		// The bill is already saved. A failed explanation does not undo it: the caller gets
+		// FAILED and can retry by generating the bill again.
 		String explanationStatus;
 		try {
 			explanationService.explain(bill);
