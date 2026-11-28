@@ -2,6 +2,7 @@ package com.example.billing.controller;
 
 import com.example.billing.dto.ActiveUser;
 import com.example.billing.repository.PaymentRepository;
+import com.example.billing.repository.BillExplanationRepository;
 import com.example.billing.repository.UserRepository;
 import com.example.billing.repository.PlanRepository;
 import static com.example.billing.repository.PlanFixture.stubPlan;
@@ -50,6 +51,9 @@ class BillControllerTests {
 
 	@MockitoBean
 	PaymentRepository payments;
+
+	@MockitoBean
+	BillExplanationRepository explanations;
 
 	@MockitoBean
 	PaymentService paymentService;
@@ -187,35 +191,31 @@ class BillControllerTests {
 	}
 
 	@Test
-	void returnsLatestRevisionAndPreviousAvailableMonth() throws Exception {
+	void returnsOnlyLatestIssuedRevision() throws Exception {
 		var latest = issuedBill("CUST-001", "2026-10", 2);
 		useBills(issuedBill("CUST-001", "2025-03"), latest, issuedBill("CUST-002", "2026-11"),
 				issuedBill("CUST-001", "2026-10"));
 		doReturn(true).when(payments).isPaid(latest.billId());
 		mvc.perform(authenticatedGet("/api/v1/me/bills/latest")).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill.billingMonth").value("2026-10"))
-				.andExpect(jsonPath("$.latestBill.revision").value(2))
-				.andExpect(jsonPath("$.latestBill.paymentStatus").value("PAID"))
-				.andExpect(jsonPath("$.previousBill.billingMonth").value("2025-03"));
+				.andExpect(jsonPath("$.billingMonth").value("2026-10"))
+				.andExpect(jsonPath("$.revision").value(2))
+				.andExpect(jsonPath("$.paymentStatus").value("PAID"))
+				.andExpect(jsonPath("$.previousBill").doesNotExist());
 	}
 
 	@Test
-	void scopesLatestBillsToEachSignedInAccount() throws Exception {
+	void scopesLatestBillToEachSignedInAccount() throws Exception {
 		useBills(issuedBill("CUST-001", "2026-10"));
 		mvc.perform(authenticatedGet("/api/v1/me/bills/latest")).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill.billingMonth").value("2026-10"))
-				.andExpect(jsonPath("$.previousBill").value(org.hamcrest.Matchers.nullValue()));
+				.andExpect(jsonPath("$.billingMonth").value("2026-10"));
 		var bob = new User(2L, "bob@example.test", HASH, "CUST-002", "Bob", true, 22, "USER");
 		doReturn(Optional.of(bob)).when(users).findByEmail(bob.email());
 		var bobSession = (MockHttpSession) mvc.perform(login(bob.email(), PASSWORD)).andExpect(redirectedUrl("/"))
 				.andReturn().getRequest().getSession(false);
-		mvc.perform(get("/api/v1/me/bills/latest").session(bobSession)).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill").value(org.hamcrest.Matchers.nullValue()))
-				.andExpect(jsonPath("$.previousBill").value(org.hamcrest.Matchers.nullValue()));
+		mvc.perform(get("/api/v1/me/bills/latest").session(bobSession)).andExpect(status().isNotFound());
 		useBills(issuedBill("CUST-001", "2026-10"), issuedBill("CUST-002", "2026-09"));
 		mvc.perform(get("/api/v1/me/bills/latest").session(bobSession)).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill.userId").value("CUST-002"))
-				.andExpect(jsonPath("$.previousBill").value(org.hamcrest.Matchers.nullValue()));
+				.andExpect(jsonPath("$.userId").value("CUST-002"));
 	}
 
 	@Test

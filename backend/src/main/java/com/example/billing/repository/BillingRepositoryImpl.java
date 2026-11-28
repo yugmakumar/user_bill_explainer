@@ -75,7 +75,7 @@ public class BillingRepositoryImpl implements BillingRepository {
 	}
 
 	@Override
-	public List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId, boolean includeNext) {
+	public List<Bill> getBillsNewestFirst(String userId, YearMonth before, int n, String planId, boolean includeNext) {
 		if (n < 1 || n > MAX_LATEST_BILLS) {
 			throw new IllegalArgumentException("n must be between 1 and " + MAX_LATEST_BILLS);
 		}

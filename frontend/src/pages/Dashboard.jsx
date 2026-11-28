@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { billPath, logout, generateBill, fetchIssuedBill, fetchBillHistory, useActiveUsers, useUserPlans, useBill, useCurrentUser, useBillHistoryBefore, useLatestBills, useDashboard, usePlan } from '../api/bills.js'
+import { billPath, logout, generateBill, fetchIssuedBill, fetchBillHistory, useActiveUsers, useUserPlans, useBill, useCurrentUser, useBillHistory, useLatestBill, useDashboard, usePlan } from '../api/bills.js'
 
 import PayNow from '../components/PayNow.jsx'
 import { AttemptContext, newAttemptId } from '../api/attempt.js'
@@ -227,18 +227,20 @@ function BillCard({ bill, refreshBill }) {
 }
 
 const historyStep = 4
+const trendMonths = 6
 
 const trendFilterLabels = { extraDataCharge: 'Data', extraCallCharge: 'Calls', roamingCharge: 'Roaming' }
 
-function BillTrend({ bills, currentBill }) {
+function BillTrend({ bills }) {
   const [activeMonth, setActiveMonth] = useState(null)
   const [included, setIncluded] = useState({ extraDataCharge: true, extraCallCharge: true, roamingCharge: true })
   const visibleCharges = charges.filter(([key]) => key === 'planFee' || included[key])
   const allCharges = visibleCharges.length === charges.length
-  const latest = new Date(bills[0].billingMonth + '-01T00:00:00Z')
-  const months = Array.from({ length: 6 }, (_, index) => {
+  const currentBill = bills[0]
+  const latest = new Date(currentBill.billingMonth + '-01T00:00:00Z')
+  const months = Array.from({ length: trendMonths }, (_, index) => {
     const date = new Date(latest)
-    date.setUTCMonth(date.getUTCMonth() - 5 + index)
+    date.setUTCMonth(date.getUTCMonth() - (trendMonths - 1) + index)
     const month = date.toISOString().slice(0, 7)
     const bill = bills.find(entry => entry.billingMonth === month)
     // With every charge shown, the bar is the full bill including taxes. A filtered view sums
@@ -297,25 +299,18 @@ function BillTrend({ bills, currentBill }) {
   </section>
 }
 
-async function loadHistoryPage(before, signal, attemptId, planId) {
-  const first = await fetchBillHistory(before, signal, attemptId, planId)
-  // On first load, fetch enough history for the six-month chart and cache it for View more.
-  if (before || !first.nextBefore || first.bills.length >= 6) return first
-  const second = await fetchBillHistory(first.nextBefore, signal, attemptId, planId)
-  return { bills: [...first.bills, ...second.bills], nextBefore: second.nextBefore }
-}
-
-function BillHistory({ currentBill, retry, planId }) {
+function BillHistory({ firstPage, retry, planId }) {
   const attemptId = useContext(AttemptContext)
   const [visibleCount, setVisibleCount] = useState(historyStep)
-  const [bills, setBills] = useState([])
-  const [nextBefore, setNextBefore] = useState(null)
-  const [request, setRequest] = useState({ before: null })
-  const [status, setStatus] = useState('loading')
+  const [bills, setBills] = useState(firstPage.bills)
+  const [nextBefore, setNextBefore] = useState(firstPage.nextBefore)
+  const [before, setBefore] = useState(null)
+  const [status, setStatus] = useState('ready')
 
   useEffect(() => {
+    if (!before) return
     const controller = new AbortController()
-    loadHistoryPage(request.before, controller.signal, attemptId, planId).then(page => {
+    fetchBillHistory(before, controller.signal, attemptId, planId).then(page => {
       if (controller.signal.aborted) return
       setBills(previous => [...previous, ...page.bills])
       setNextBefore(page.nextBefore)
@@ -324,19 +319,17 @@ function BillHistory({ currentBill, retry, planId }) {
       if (!controller.signal.aborted) setStatus('error')
     })
     return () => controller.abort()
-  }, [request, attemptId, planId])
+  }, [before, attemptId, planId])
 
   const visibleBills = bills.slice(0, visibleCount)
 
   function showMore() {
     const count = visibleBills.length + historyStep
     setVisibleCount(count)
-    if (count > bills.length && nextBefore) load(nextBefore)
-  }
-
-  function load(before) {
-    setStatus('loading')
-    setRequest({ before })
+    if (count > bills.length && nextBefore) {
+      setStatus('loading')
+      setBefore(nextBefore)
+    }
   }
 
   return <>
@@ -345,7 +338,7 @@ function BillHistory({ currentBill, retry, planId }) {
       {bills.length > 0 && <table className="bill-history">
         <thead><tr><th scope="col">Billing month</th><th scope="col">Bill amount</th></tr></thead>
         <tbody>{visibleBills.map(bill => <tr key={bill.billId}>
-          <td><a href={billPath(bill.billingMonth === currentBill.billingMonth ? '#bill' : `#bill/${bill.billingMonth}`, planId)}>
+          <td><a href={billPath(bill.billId === bills[0].billId ? '#bill' : `#bill/${bill.billingMonth}`, planId)}>
             {monthLabel(bill.billingMonth)}
           </a></td>
           <td>{currencyFormatter(bill.currency)(bill.totalAmount)} <GetPdf historyEntry={bill} planId={planId} /></td>
@@ -361,7 +354,7 @@ function BillHistory({ currentBill, retry, planId }) {
           <button disabled={status === 'loading'} onClick={() => setVisibleCount(Math.max(historyStep, visibleBills.length - historyStep))}>View less</button>}
       </div>
     </section>
-    {bills.length > 0 && <BillTrend bills={bills} currentBill={currentBill} />}
+    {bills.length > 0 && <BillTrend bills={bills} />}
   </>
 }
 
@@ -371,7 +364,12 @@ function usageLabel(bill, detailKey, unit) {
   return `${quantity} ${unit === 'day' && quantity !== 1 ? 'days' : unit}`
 }
 
-function BillChanges({ bill, prior, money }) {
+function BillChanges({ bills, billId }) {
+  const index = bills.findIndex(entry => entry.billId === billId)
+  if (index < 0 || index + 1 >= bills.length) return null
+  const bill = bills[index]
+  const prior = bills[index + 1]
+  const money = currencyFormatter(bill.currency)
   const difference = bill.totalAmount - prior.totalAmount
   const priorLabel = monthLabel(prior.billingMonth, false, 'short')
   const changes = charges.map(([key, label, detailKey, unit]) => ({
@@ -403,7 +401,7 @@ function BillChanges({ bill, prior, money }) {
   </section>
 }
 
-function BillView({ bill, previousBill, retry, refreshBill, historical, planId }) {
+function BillView({ bill, refreshBill }) {
   const money = currencyFormatter(bill.currency)
 
   return <>
@@ -423,15 +421,16 @@ function BillView({ bill, previousBill, retry, refreshBill, historical, planId }
         <div><dt><strong>Total bill amount</strong></dt><dd>{money(bill.totalAmount)}</dd></div>
       </dl>
     </section>
-    {previousBill && <BillChanges bill={bill} prior={previousBill} money={money} />}
-    {!historical && <BillHistory currentBill={bill} retry={retry} planId={planId} />}
   </>
 }
 
 function HistoricalBill({ month, retry, planId }) {
   const [revision, setRevision] = useState(0)
   const current = useBill(month, revision, planId)
-  const history = useBillHistoryBefore(month, planId)
+  // History's before cursor is exclusive. Start at the next month to include the selected bill.
+  const nextMonth = new Date(month + '-01T00:00:00Z')
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
+  const history = useBillHistory(planId, 2, month === '9999-12' ? undefined : nextMonth.toISOString().slice(0, 7))
   if (!current.data) {
     return <section className="card" role="status">
       {current.status === 'loading' ? 'Loading your bill…' :
@@ -442,8 +441,8 @@ function HistoricalBill({ month, retry, planId }) {
   }
 
   return <>
-    <BillView bill={current.data} previousBill={current.data.billStatus === 'ISSUED' && history.data?.bills[0]} historical retry={retry}
-      refreshBill={() => setRevision(value => value + 1)} />
+    <BillView bill={current.data} refreshBill={() => setRevision(value => value + 1)} />
+    {current.data.billStatus === 'ISSUED' && history.data && <BillChanges bills={history.data.bills} billId={current.data.billId} />}
     {current.data.billStatus === 'ISSUED' && history.status === 'error' && <section className="card" role="status">
       The previous bill could not be loaded for comparison.<button onClick={retry}>Retry</button>
     </section>}
@@ -513,16 +512,21 @@ function GenerateBill({ retry }) {
 
 function LatestBill({ retry, planId }) {
   const [revision, setRevision] = useState(0)
-  const result = useLatestBills(revision, planId)
+  const result = useLatestBill(revision, planId)
+  const history = useBillHistory(planId, trendMonths)
   if (result.status === 'loading') return <p role="status">Loading your bill…</p>
+  if (result.status === 'missing') return <p>{planId ? 'No bill has been issued for this plan yet.' : 'No bills available.'}</p>
   if (result.status !== 'ready') return <section className="card" role="status">
     Your bill could not be loaded.<button onClick={retry}>Retry</button>
   </section>
-  const { latestBill, previousBill } = result.data
-  if (!latestBill) return <p>{planId ? 'No bill has been issued for this plan yet.' : 'No bills available.'}</p>
-
-  const refreshBill = () => setRevision(value => value + 1)
-  return <BillView planId={planId} bill={latestBill} previousBill={previousBill} retry={retry} refreshBill={refreshBill} />
+  return <>
+    <BillView bill={result.data} refreshBill={() => setRevision(value => value + 1)} />
+    {history.data ? <>
+      <BillChanges bills={history.data.bills} billId={result.data.billId} />
+      <BillHistory firstPage={history.data} retry={retry} planId={planId} />
+    </> : history.status === 'loading' ? <p role="status">Loading bill history…</p> :
+      <p role="status">Could not load bill history. <button onClick={retry}>Retry</button></p>}
+  </>
 }
 
 function GenerationPage({ retry }) {

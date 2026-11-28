@@ -60,10 +60,11 @@ async function fetchBilling(path, attemptId, signal, method = 'GET', { retry = t
 
 const billsPath = '/api/v1/me/bills'
 
-export function billPath(path, planId, before) {
+export function billPath(path, planId, before, count) {
   const query = new URLSearchParams()
   if (planId) query.set('planId', planId)
   if (before) query.set('before', before)
+  if (count) query.set('count', count)
   return query.size ? `${path}?${query}` : path
 }
 
@@ -141,12 +142,12 @@ export function useCurrentUser() {
   return useBillingResource('/api/me')
 }
 
-export function useLatestBills(attempt, planId) {
+export function useLatestBill(attempt, planId) {
   return useBillingResource(billPath(`${billsPath}/latest`, planId), attempt)
 }
 
-export function useBillHistoryBefore(month, planId) {
-  return useBillingResource(billPath(`${billsPath}/history`, planId, month))
+export function useBillHistory(planId, count, before) {
+  return useBillingResource(billPath(`${billsPath}/history`, planId, before, count))
 }
 
 function useBillingResource(path, attempt) {

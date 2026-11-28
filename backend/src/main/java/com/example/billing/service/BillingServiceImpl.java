@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.billing.dto.BillSummary;
-import com.example.billing.dto.LatestBills;
 import com.example.billing.model.Bill;
 import com.example.billing.model.BillUsage;
 import com.example.billing.model.PlanTerms;
@@ -112,11 +111,10 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public LatestBills getLatestBills(String email, String planId) {
+	public Optional<Bill> getLatestBill(String email, String planId) {
 		var account = users.getUserByEmail(email);
-		var bills = repository.findLatestBills(account.userId(), null, 2, planId);
-		return new LatestBills(bills.isEmpty() ? null : withBillDetails(bills.get(0)),
-				bills.size() < 2 ? null : withBillDetails(bills.get(1)));
+		return repository.getBillsNewestFirst(account.userId(), null, 1, planId, false).stream()
+				.findFirst().map(this::withBillDetails);				
 	}
 
 	@Override
@@ -125,7 +123,7 @@ public class BillingServiceImpl implements BillingService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "count must be between 1 and " + BillingRepository.MAX_LATEST_BILLS);
 		}
 		var account = users.getUserByEmail(email);
-		var page = repository.findLatestBills(account.userId(), before, count, planId, true);
+		var page = repository.getBillsNewestFirst(account.userId(), before, count, planId, true);
 		var entries = page.stream().limit(count)
 				.map(b -> new BillSummary.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
 				.toList();

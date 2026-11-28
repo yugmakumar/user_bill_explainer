@@ -115,13 +115,12 @@ class BillGenerationTests {
 		var api = apiAt("2026-11-01T00:00:00Z");
 		api.perform(generateOctober()).andExpect(status().isOk());
 		api.perform(get(BILLS + "/latest").param("planId", "PLAN-499")).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill.planId").value("PLAN-499"));
+				.andExpect(jsonPath("$.planId").value("PLAN-499"));
 		api.perform(get(BILLS + "/history").param("planId", "PLAN-499")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.bills[0].billingMonth").value("2026-10"));
 		api.perform(get(OCTOBER).param("planId", "PLAN-499")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.planId").value("PLAN-499"));
-		api.perform(get(BILLS + "/latest").param("planId", "WIFI")).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill").isEmpty());
+		api.perform(get(BILLS + "/latest").param("planId", "WIFI")).andExpect(status().isNotFound());
 		api.perform(get(BILLS + "/history").param("planId", "WIFI")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.bills").isEmpty());
 		api.perform(get(OCTOBER).param("planId", "WIFI")).andExpect(status().isNotFound());
@@ -175,7 +174,7 @@ class BillGenerationTests {
 	@Test
 	void estimatesUntilMidnightAndRecalculatesCorrectedUsageAcrossRestarts() throws Exception {
 		var open = apiAt("2026-10-21T18:29:59Z");
-		open.perform(get(BILLS + "/latest")).andExpect(status().isOk()).andExpect(jsonPath("$.latestBill").value(org.hamcrest.Matchers.nullValue()));
+		open.perform(get(BILLS + "/latest")).andExpect(status().isNotFound());
 		open.perform(get(OCTOBER)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.billStatus").value("ESTIMATE"))
 				.andExpect(jsonPath("$.explanation").value(org.hamcrest.Matchers.nullValue()))
@@ -190,7 +189,7 @@ class BillGenerationTests {
 				.andExpect(jsonPath("$.billId").value("BILL-2026-10-002-PLAN-499"))
 				.andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.explanationStatus").value("SUCCESS"));
 		closed.perform(get(BILLS + "/latest")).andExpect(status().isOk())
-				.andExpect(jsonPath("$.latestBill.billingMonth").value("2026-10"));
+				.andExpect(jsonPath("$.billingMonth").value("2026-10"));
 		var original = bills.get(0);
 		roamingDays++;
 		var restarted = apiAt("2026-11-01T00:00:00Z");

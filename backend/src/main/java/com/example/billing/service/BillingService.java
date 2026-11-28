@@ -8,7 +8,6 @@ import java.util.Optional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.billing.dto.BillSummary;
-import com.example.billing.dto.LatestBills;
 import com.example.billing.model.Bill;
 import com.example.billing.model.TelecomPlan;
 
@@ -52,15 +51,13 @@ public interface BillingService {
 	Bill getBill(String email, YearMonth month, String planId);
 
 	/**
-	 * Retrieves the latest revision for each of the two most recent months with an issued bill.
-	 * Each bill includes its current payment status and any saved explanation.
+	 * Retrieves the latest issued bill with its current payment status and any saved explanation.
 	 *
 	 * @param email the signed-in user’s email
 	 * @param planId limits results to this plan, or all plans when null
-	 * @return the latest and previous bills. With one issued month, the previous bill is
-	 *         {@code null}. With no issued bills, both are {@code null}.
+	 * @return the latest revision of that bill, or empty if no bill has been issued
 	 */
-	LatestBills getLatestBills(String email, String planId);
+	Optional<Bill> getLatestBill(String email, String planId);
 
 	/**
 	 * Lists issued bill summaries from newest to oldest, using the latest revision for each month.

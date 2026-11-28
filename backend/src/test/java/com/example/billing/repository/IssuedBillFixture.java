@@ -50,7 +50,7 @@ public class IssuedBillFixture {
 							(a, b) -> a.revision() >= b.revision() ? a : b))
 					.values().stream().sorted(Comparator.comparing(Bill::billingMonth).reversed())
 					.limit(includeNext ? n + 1 : n).toList();
-		}).when(repository).findLatestBills(anyString(), any(), anyInt(), any(), anyBoolean());
+		}).when(repository).getBillsNewestFirst(anyString(), any(), anyInt(), any(), anyBoolean());
 		doAnswer(call -> {
 			Bill bill = call.getArgument(0);
 			bills.add(bill);

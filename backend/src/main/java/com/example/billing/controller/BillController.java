@@ -18,7 +18,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.billing.model.Bill;
 import com.example.billing.dto.BillSummary;
-import com.example.billing.dto.LatestBills;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.example.billing.model.TelecomPlan;
 import com.example.billing.service.BillingService;
@@ -44,8 +43,8 @@ public class BillController {
 	}
 
 	@GetMapping("/api/v1/me/bills/latest")
-	public LatestBills getLatestBills(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String planId) {
-		return service.getLatestBills(userDetails.getUsername(), planId);
+	public ResponseEntity<Bill> getLatestBill(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String planId) {
+		return ResponseEntity.of(service.getLatestBill(userDetails.getUsername(), planId));
 	}
 
 	@GetMapping("/api/v1/me/bills/history")
