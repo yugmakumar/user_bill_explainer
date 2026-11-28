@@ -7,7 +7,9 @@ header { display: flex; align-items: center; gap: .65rem; padding-bottom: 1rem; 
 .signal i:last-child { height: 16px; }
 .toolbar, .summary-heading, dl div { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .toolbar { margin: 1.4rem 0; flex-wrap: wrap; }
+.generate-link { margin-left: auto; }
 h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.055em; }
+.service-heading { margin-bottom: .85rem; }
 button { background: white; border: 1px solid #adc1bf; border-radius: .65rem; color: #193d40; min-height: 44px; cursor: pointer; padding: .5rem .8rem; }
 button { display: block; margin-top: .75rem; }
 h2 { font-size: 1.15rem; letter-spacing: -.025em; }
@@ -39,22 +41,28 @@ dd { font-weight: 600; font-variant-numeric: tabular-nums; }
   background: linear-gradient(160deg, white 40%, #f8faf9);
   box-shadow: 0 4px 16px #183b3310;
 }
-.overview-card h2 { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
+.overview-card :is(h1, h2) { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
 .headline { font-size: 2rem; font-weight: 700; letter-spacing: -.04em; }
 .headline small { font-size: 1rem; font-weight: 500; letter-spacing: normal; }
 .bill-explanation { font-size: .9rem; }
-.allowances { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.2rem 0; }
-.allowances div { display: block; border: 0; padding: 0; flex: 1; }
-.allowances dt { color: #50615e; font-size: .9rem; }
 .action { display: block; border: 1px solid #193d40; color: #193d40; border-radius: .65rem; padding: .65rem 1rem; text-align: center; text-decoration: none; cursor: pointer; font-weight: 600; list-style: none; }
 .action::-webkit-details-marker { display: none; }
 .action.primary { background: #193d40; color: white; }
-.overview-card summary.action { width: calc((100% - var(--action-gap)) / 2); }
+.plan-details h2 { font-size: .875rem; text-transform: uppercase; letter-spacing: .055em; color: #50615e; }
+.plan-price { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; }
+.plan-price span { font-weight: 600; }
+.plan-tax { margin: 0 0 1.5rem; color: #50615e; }
+.plan-details h3 { margin: 0 0 .75rem; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: #50615e; }
+.plan-features { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.plan-features li { display: flex; align-items: center; gap: .75rem; }
+.plan-features svg { flex: none; color: #193d40; }
+.plan-summary { margin: -.25rem 0 1rem; color: #50615e; }
+.plan-bill-message { margin: 1.75rem 0; font-size: 1.125rem; }
+.plan-actions button { margin: 0; }
 .overview-card .action { display: grid; place-items: center; min-height: 44px; }
 .bill-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--action-gap); margin-bottom: .4rem; }
 .bill-actions .action { width: 100%; }
 @media (max-width: 30rem) {
-  .overview-card summary.action { width: 100%; }
   .bill-actions { grid-template-columns: 1fr; }
 }
 .bill-actions button:disabled { margin: 0; background: #e7eceb; border-color: #cdd6d5; color: #50615e; cursor: default; }
@@ -103,9 +111,9 @@ dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .trend-filters input { accent-color: #155951; }
 
 .login-page { max-width: 30rem; padding-top: clamp(2rem, 12vh, 7rem); }
-.login-form { display: grid; gap: .5rem; }
+.login-form, .generate-form { display: grid; gap: .5rem; }
 .login-form h1 { font-size: 2rem; margin-bottom: .75rem; }
-.login-form label { font-weight: 600; }
-.login-form input { width: 100%; min-height: 44px; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid #adc1bf; border-radius: .65rem; font: inherit; }
+.login-form label, .generate-form label { font-weight: 600; }
+.login-form input, .generate-form :is(input, select) { width: 100%; min-height: 44px; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid #adc1bf; border-radius: .65rem; font: inherit; }
 .login-form [role="alert"] { color: #923423; }
-.login-form button:disabled { opacity: .6; cursor: default; }
+.login-form button:disabled, .generate-form button:disabled { opacity: .6; cursor: default; }

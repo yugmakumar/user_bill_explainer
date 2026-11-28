@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public record TelecomPlan(
 		String planId,
+		String service,
 		String currency,
 		BigDecimal monthlyPlanFee,
 		int includedDataGb,

@@ -1,5 +1,7 @@
 package com.example.billing.service;
 
+import java.util.List;
+import com.example.billing.dto.ActiveUser;
 import com.example.billing.security.RolePermissions;
 
 import com.example.billing.model.User;
@@ -24,6 +26,17 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 		return users.findByEmail(email)
 				.filter(account -> Boolean.TRUE.equals(account.enabled()))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+	}
+
+	public List<ActiveUser> getActiveUsers(String operatorEmail) {
+		getUserByEmail(operatorEmail);
+		return users.findActiveUsers();
+	}
+
+	public User getActiveUserById(String userId) {
+		return users.findByUserId(userId)
+				.filter(account -> Boolean.TRUE.equals(account.enabled()))
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "The selected user is no longer available."));
 	}
 
 	@Override

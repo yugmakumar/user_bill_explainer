@@ -32,7 +32,7 @@ export async function logout() {
   if (!response.ok) throw new Error('Logout failed')
 }
 
-async function fetchBilling(path, attemptId, signal, method = 'GET', extra = {}) {
+async function fetchBilling(path, attemptId, signal, method = 'GET', { retry = true, ...extra } = {}) {
   const headers = { ...extra.headers }
   if (method === 'POST') Object.assign(headers, csrfHeaders())
   if (attemptId) headers['X-Client-Trace-ID'] = attemptId
@@ -42,6 +42,7 @@ async function fetchBilling(path, attemptId, signal, method = 'GET', extra = {})
     if (response.status === 401) window.location.replace('/login')
     return response
   }
+  if (!retry) return request()
   for (const delay of retryDelays) {
     try {
       const response = await request()
@@ -59,8 +60,15 @@ async function fetchBilling(path, attemptId, signal, method = 'GET', extra = {})
 
 const billsPath = '/api/v1/me/bills'
 
-export function useBill(month, attempt) {
-  return useBillingResource(month && `${billsPath}/${month}`, attempt)
+export function billPath(path, planId, before) {
+  const query = new URLSearchParams()
+  if (planId) query.set('planId', planId)
+  if (before) query.set('before', before)
+  return query.size ? `${path}?${query}` : path
+}
+
+export function useBill(month, attempt, planId) {
+  return useBillingResource(month && billPath(`${billsPath}/${month}`, planId), attempt)
 }
 
 export async function startPayment(billId, attemptId, signal) {
@@ -86,15 +94,27 @@ export async function explainBill(month, attemptId) {
   if (!response.ok) throw new Error('Could not explain this bill')
 }
 
-export async function generateBill(month, attemptId) {
-  const response = await fetchBilling(`${billsPath}/${encodeURIComponent(month)}/generate`, attemptId, undefined, 'POST')
+export function useActiveUsers() {
+  return useBillingResource('/api/v1/users/active')
+}
+
+export function useUserPlans(userId) {
+  return useBillingResource(userId && `/api/v1/users/${encodeURIComponent(userId)}/plans`)
+}
+
+export async function generateBill(month, userId, planId, attemptId) {
+  const response = await fetchBilling(`/api/v1/bills/${encodeURIComponent(month)}/generate`, attemptId, undefined, 'POST', {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId, planId }),
+    retry: false, // Each successful submission creates a bill revision.
+  })
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(body.detail ?? 'Could not generate the bill')
   return body
 }
 
-export async function fetchIssuedBill(entry, attemptId) {
-  const response = await fetchBilling(`${billsPath}/${encodeURIComponent(entry.billingMonth)}`, attemptId)
+export async function fetchIssuedBill(entry, attemptId, planId) {
+  const response = await fetchBilling(billPath(`${billsPath}/${encodeURIComponent(entry.billingMonth)}`, planId), attemptId)
   if (!response.ok) throw new Error('Could not load issued bill')
   const bill = await response.json()
   if (bill.billStatus !== 'ISSUED' || bill.billId !== entry.billId) {
@@ -103,13 +123,8 @@ export async function fetchIssuedBill(entry, attemptId) {
   return bill
 }
 
-function historyPath(before) {
-  const query = before ? `?before=${encodeURIComponent(before)}` : ''
-  return `${billsPath}/history${query}`
-}
-
-export async function fetchBillHistory(before, signal, attemptId) {
-  const response = await fetchBilling(historyPath(before), attemptId, signal)
+export async function fetchBillHistory(before, signal, attemptId, planId) {
+  const response = await fetchBilling(billPath(`${billsPath}/history`, planId, before), attemptId, signal)
   if (!response.ok) throw new Error('Could not load bill history')
   return response.json()
 }
@@ -118,16 +133,20 @@ export function usePlan(planId, attempt) {
   return useBillingResource(planId && `/api/v1/plans/${encodeURIComponent(planId)}`, attempt)
 }
 
+export function useDashboard(attempt) {
+  return useBillingResource('/api/v1/me/dashboard', attempt)
+}
+
 export function useCurrentUser() {
   return useBillingResource('/api/me')
 }
 
-export function useLatestBills(attempt) {
-  return useBillingResource(`${billsPath}/latest`, attempt)
+export function useLatestBills(attempt, planId) {
+  return useBillingResource(billPath(`${billsPath}/latest`, planId), attempt)
 }
 
-export function useBillHistoryBefore(month) {
-  return useBillingResource(historyPath(month))
+export function useBillHistoryBefore(month, planId) {
+  return useBillingResource(billPath(`${billsPath}/history`, planId, month))
 }
 
 function useBillingResource(path, attempt) {

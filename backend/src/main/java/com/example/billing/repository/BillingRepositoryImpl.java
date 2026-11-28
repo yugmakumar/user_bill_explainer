@@ -1,7 +1,10 @@
 package com.example.billing.repository;
 
 import java.time.YearMonth;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,11 +14,16 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import com.example.billing.model.Bill;
+import com.example.billing.dto.DashboardResponse.BillSummary;
 import com.example.billing.model.MonthlyUsage;
 import com.example.billing.model.BillingCycle;
 
 @Repository
 public class BillingRepositoryImpl implements BillingRepository {
+	private static final String PLAN_FILTER = """
+			AND (CAST(:planId AS text) IS NULL OR
+			     (bill_snapshot ->> 'planId' = :planId AND bill_snapshot ->> 'billStatus' = 'ISSUED'))
+			""";
 	private final ObjectMapper mapper;
 	private final JdbcClient db;
 
@@ -25,7 +33,7 @@ public class BillingRepositoryImpl implements BillingRepository {
 	}
 
 	@Override
-	public Optional<MonthlyUsage> findUsageByUserIdAndMonth(String userId, YearMonth month) {
+	public Optional<MonthlyUsage> findUsageByUserIdAndMonth(String userId, String planId, YearMonth month) {
 		var startDay = db.sql("SELECT cycle_start_day FROM app_user WHERE user_id = ?")
 				.param(userId).query(Integer.class).optional();
 		if (startDay.isEmpty()) return Optional.empty();
@@ -36,8 +44,9 @@ public class BillingRepositoryImpl implements BillingRepository {
 				       COUNT(*) FILTER (WHERE used_roaming) AS roaming_days
 				FROM daily_usage
 				WHERE user_id = ? AND usage_date BETWEEN ? AND ?
+				  AND (CAST(? AS text) IS NULL OR plan_id = ?)
 				GROUP BY plan_id
-				""").params(userId, cycle.start(), cycle.end())
+				""").params(userId, cycle.start(), cycle.end(), planId, planId)
 				.query((row, index) -> new MonthlyUsage(userId, row.getString("plan_id"), month,
 						row.getBigDecimal("data_gb"), row.getInt("call_minutes"), row.getInt("roaming_days"),
 						cycle.start(), cycle.end()))
@@ -53,31 +62,62 @@ public class BillingRepositoryImpl implements BillingRepository {
 	}
 
 	@Override
-	public Optional<Bill> findIssuedBill(String userId, YearMonth month) {
+	public Optional<Bill> findIssuedBill(String userId, YearMonth month, String planId) {
 		return db.sql("""
 				SELECT bill_snapshot FROM bills
-				WHERE user_id = ? AND billing_month = ?
+				WHERE user_id = :userId AND billing_month = :month
+				""" + PLAN_FILTER + """
 				ORDER BY revision DESC
 				LIMIT 1
-				""").params(userId, month.toString())
+				""").param("userId", userId).param("month", month.toString()).param("planId", planId, java.sql.Types.VARCHAR)
 				.query((row, index) -> mapper.readValue(row.getString("bill_snapshot"), Bill.class))
 				.optional();
 	}
 
 	@Override
-	public List<Bill> findLatestBills(String userId, YearMonth before, int n) {
+	public List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId) {
 		if (n < 1 || n > MAX_LATEST_BILLS) {
 			throw new IllegalArgumentException("n must be between 1 and " + MAX_LATEST_BILLS);
 		}
 		// DISTINCT ON keeps the first row of each month: its highest revision.
 		return db.sql("""
 				SELECT DISTINCT ON (billing_month) bill_snapshot FROM bills
-				WHERE user_id = ? AND billing_month < ?
+				WHERE user_id = :userId AND billing_month < :before
+				""" + PLAN_FILTER + """
 				ORDER BY billing_month DESC, revision DESC
-				LIMIT ?
-				""").params(userId, before == null ? "9999-12" : before.toString(), n)
+				LIMIT :limit
+				""").param("userId", userId).param("before", before == null ? "9999-12" : before.toString())
+				.param("planId", planId, java.sql.Types.VARCHAR).param("limit", n)
 				.query((row, index) -> mapper.readValue(row.getString("bill_snapshot"), Bill.class))
 				.list();
+	}
+
+	@Override
+	public Map<String, BillSummary> findLatestBillSummaries(String userId, List<String> planIds) {
+		if (planIds.isEmpty()) return Map.of();
+		return db.sql("""
+				WITH latest AS (
+				    SELECT DISTINCT ON (bill_snapshot ->> 'planId') bill_snapshot ->> 'planId' AS plan_id,
+				           bill_id, bill_snapshot
+				    FROM bills
+				    WHERE user_id = :userId AND bill_snapshot ->> 'planId' IN (:planIds)
+				      AND bill_snapshot ->> 'billStatus' = 'ISSUED'
+				    ORDER BY bill_snapshot ->> 'planId', billing_month DESC, revision DESC
+				)
+				SELECT plan_id, (bill_snapshot ->> 'totalAmount')::numeric AS amount,
+				       bill_snapshot ->> 'currency' AS currency, (bill_snapshot ->> 'issuedAt')::date AS issued_at,
+				       CASE WHEN EXISTS (SELECT 1 FROM payments p WHERE p.bill_id = latest.bill_id AND p.status = 'succeeded')
+				            THEN 'PAID' ELSE bill_snapshot ->> 'paymentStatus' END AS payment_status
+				FROM latest
+				""").param("userId", userId).param("planIds", planIds).query(rows -> {
+			var summaries = new HashMap<String, BillSummary>();
+			while (rows.next()) {
+				var issued = rows.getObject("issued_at", LocalDate.class);
+				summaries.put(rows.getString("plan_id"), new BillSummary(rows.getBigDecimal("amount"),
+						rows.getString("currency"), rows.getString("payment_status"), issued == null ? null : issued.plusDays(15)));
+			}
+			return summaries;
+		});
 	}
 
 	@Override

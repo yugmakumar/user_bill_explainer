@@ -28,7 +28,12 @@ public record Bill(
 
 	public record Breakdown(BigDecimal planFee, BigDecimal extraDataCharge,
 			BigDecimal extraCallCharge, BigDecimal roamingCharge,
-			UsageCharge extraData, UsageCharge extraCalls, UsageCharge roaming) {
+			UsageCharge extraData, UsageCharge extraCalls, UsageCharge roaming,
+			BigDecimal subtotal, TaxCharge cgst, TaxCharge sgst, BigDecimal totalTax) {
+	}
+
+	/** A tax applied to the bill subtotal: the rate as a fraction (0.09 for 9%) and the rounded amount. */
+	public record TaxCharge(BigDecimal rate, BigDecimal amount) {
 	}
 
 	public Bill withExplanation(String text) {

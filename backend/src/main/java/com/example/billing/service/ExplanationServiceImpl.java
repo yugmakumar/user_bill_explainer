@@ -1,5 +1,7 @@
 package com.example.billing.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.UUID;
@@ -28,8 +30,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class ExplanationServiceImpl implements ExplanationService {
 	private static final Logger log = LoggerFactory.getLogger(ExplanationServiceImpl.class);
 
-	private static final String PROMPT_VERSION = "v2";
+	private static final String PROMPT_VERSION = "v4";
 	private static final String PROMPT = "Explain this bill in two short sentences using only the supplied amounts. "
+			+ "Copy each amount exactly as supplied, including its currency and both decimal places. "
 			+ "Write the billing month exactly as supplied, using the abbreviated English month and four-digit year.";
 
 	private final OpenAIClient client;
@@ -153,19 +156,32 @@ public class ExplanationServiceImpl implements ExplanationService {
 
 	/**
 	 * Requests an explanation using the bill's month, currency, total, and charge breakdown.
+	 * Leaves out call and roaming charges when the plan has no allowance or rate for them
+	 * (for example a WiFi plan), so the model cannot mention them.
 	 *
 	 * @param bill the bill supplying the facts for the prompt
 	 * @return the completion returned by the provider
 	 */
 	private ChatCompletion generate(Bill bill) {
 		var charges = bill.breakdown();
-		String facts = "Month: %s. Currency: %s. Total: %s. Plan: %s. Extra data: %s. Extra calls: %s. Roaming: %s."
-				.formatted(bill.billingMonthLabel(), bill.currency(), bill.totalAmount(), charges.planFee(),
-						charges.extraDataCharge(), charges.extraCallCharge(), charges.roamingCharge());
+		String prefix = "INR".equalsIgnoreCase(bill.currency()) ? "₹" : bill.currency() + " ";
+		var terms = bill.planTerms();
+		String facts = "Month: %s. Total: %s. Plan: %s. Extra data: %s."
+				.formatted(bill.billingMonthLabel(), money(prefix, bill.totalAmount()), money(prefix, charges.planFee()),
+						money(prefix, charges.extraDataCharge()));
+		boolean hasCalls = terms == null || terms.includedCallMinutes() > 0 || terms.extraCallRatePerMinute().signum() > 0;
+		boolean hasRoaming = terms == null || terms.roamingRatePerDay().signum() > 0;
+		if (hasCalls) facts += " Extra calls: %s.".formatted(money(prefix, charges.extraCallCharge()));
+		if (hasRoaming) facts += " Roaming: %s.".formatted(money(prefix, charges.roamingCharge()));
+		if (charges.totalTax() != null) facts += " Taxes (GST): %s.".formatted(money(prefix, charges.totalTax()));
 		var request = ChatCompletionCreateParams.builder().model(model).store(false)
 				.addSystemMessage(PROMPT)
 				.addUserMessage(facts).build();
 		return client.chat().completions().create(request);
+	}
+
+	private static String money(String prefix, BigDecimal amount) {
+		return prefix + amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
 	}
 
 	/**

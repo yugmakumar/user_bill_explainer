@@ -32,6 +32,20 @@ export async function createBillPdf(bill, { cycle, issued, due, charges }) {
     right(amount(bill.breakdown[key]), y)
     y -= 32
   }
+  const { subtotal, cgst, sgst } = bill.breakdown
+  if (subtotal != null) {
+    const percent = rate => `${+(rate * 100).toFixed(2)}%`
+    page.drawLine({ start: { x: 48, y: y + 12 }, end: { x: 548, y: y + 12 }, thickness: 0.5, color: ink })
+    for (const [label, value] of [
+      ['Subtotal', subtotal],
+      [`CGST @ ${percent(cgst.rate)}`, cgst.amount],
+      [`SGST @ ${percent(sgst.rate)}`, sgst.amount],
+    ]) {
+      text(label, 48, y - 8)
+      right(amount(value), y - 8)
+      y -= 32
+    }
+  }
   page.drawLine({ start: { x: 48, y }, end: { x: 548, y }, thickness: 1, color: ink })
   text('Bill total', 48, y - 26, 12, bold)
   right(amount(bill.totalAmount), y - 26, bold)

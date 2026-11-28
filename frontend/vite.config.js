@@ -22,8 +22,11 @@ export default defineConfig(({ command }) => {
     config.server = {
       port: 5173,
       allowedHosts: [
-        'https://unaired-bartender-radiantly.ngrok-free.dev'
+        'unaired-bartender-radiantly.ngrok-free.dev'
       ],      
+      
+      hmr: false,
+      
       https: {
         key: readFileSync(join(certDir, 'localhost-key.pem')),
         cert,

@@ -1,11 +1,13 @@
 package com.example.billing.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.example.billing.dto.ActiveUser;
 import com.example.billing.model.User;
 
 @Repository
@@ -29,6 +31,12 @@ public class UserRepository {
 	public Optional<User> findByUserId(String userId) {
 		return db.sql(SELECT_USER + "WHERE user_id = ?")
 				.param(userId).query(USER_MAPPER).optional();
+	}
+
+	public List<ActiveUser> findActiveUsers() {
+		return db.sql("SELECT user_id, name FROM app_user WHERE enabled = true ORDER BY name, user_id")
+				.query((row, index) -> new ActiveUser(row.getString("user_id"), row.getString("name")))
+				.list();
 	}
 
 	public Optional<User> findByEmail(String email) {

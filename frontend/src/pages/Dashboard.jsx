@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { logout, generateBill, fetchIssuedBill, fetchBillHistory, useBill, useCurrentUser, useBillHistoryBefore, useLatestBills, usePlan } from '../api/bills.js'
+import { billPath, logout, generateBill, fetchIssuedBill, fetchBillHistory, useActiveUsers, useUserPlans, useBill, useCurrentUser, useBillHistoryBefore, useLatestBills, useDashboard, usePlan } from '../api/bills.js'
 
 import PayNow from '../components/PayNow.jsx'
 import { AttemptContext, newAttemptId } from '../api/attempt.js'
@@ -49,42 +49,119 @@ function currencyFormatter(currency) {
   }).format
 }
 
-function PlanCard({ planId }) {
+function DashboardOverview() {
+  const [attempt, setAttempt] = useState(0)
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+    const timer = setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now())
+    return () => clearTimeout(timer)
+  }, [today])
+  const dashboard = useDashboard(attempt)
+  if (!dashboard.data) return <section className="card" role="status">
+    {dashboard.status === 'loading' ? 'Loading plans…' : <>Plan details could not be loaded.
+      <button onClick={() => setAttempt(value => value + 1)}>Retry</button></>}
+  </section>
+
+  const { plans, permissions } = dashboard.data
+  return <>
+    <div className="toolbar">
+      <a className="back-link" href="#bill">View latest bill</a>
+      {permissions.includes('BILL_GRANT') && <a className="generate-link" href="#generate">Generate bill</a>}
+    </div>
+    {plans.length ? <h2 className="service-heading">Your Services</h2> : <p className="card">No active plans.</p>}
+    {plans.map(({ plan, latestBill }) => <PlanCard key={plan.planId} data={plan} latestBill={latestBill} today={today} />)}
+  </>
+}
+
+function PlanBillMessage({ bill, today }) {
+  const amount = currencyFormatter(bill.currency)(bill.totalAmount)
+  let payment = ''
+  if (bill.paymentStatus === 'PAID') {
+    payment = 'Payment received.'
+  } else if (bill.dueDate) {
+    const calendarDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+    const days = (Date.parse(bill.dueDate) - calendarDay) / 86400000
+    const duration = `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`
+    if (days > 0) payment = `Payment due in ${duration}.`
+    else if (days === 0) payment = 'Payment due today.'
+    else payment = `Payment overdue by ${duration}.`
+  }
+  return <p className="plan-bill-message"><strong>{amount} bill generated. {payment}</strong></p>
+}
+
+function PlanCard({ data, latestBill, today }) {
+  const money = currencyFormatter(data.currency)
+  const allowances = [
+    data.includedDataGb > 0 && `${data.includedDataGb} GB data`,
+    data.includedCallMinutes > 0 && `${data.includedCallMinutes} mins calls`,
+  ].filter(Boolean)
+  return <section className="card overview-card">
+    <h2>{data.service ?? 'Plan'}</h2>
+    <p className="headline">{money(data.monthlyPlanFee)} <small>/ month + GST</small></p>
+    {allowances.length > 0 && <p className="plan-summary">{allowances.join(' · ')}</p>}
+    {latestBill && <PlanBillMessage bill={latestBill} today={today} />}
+    <div className="bill-actions plan-actions">
+      <a className="action" href={billPath('#plan', data.planId)}>View Plan</a>
+      <a className="action primary" href={billPath('#bill', data.planId)}>View Bill</a>
+    </div>
+  </section>
+}
+
+const planIcon = {
+  data: <><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0" /><circle cx="12" cy="18" r="1" /></>,
+  calls: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1" />,
+  extra: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M8 12h8" /></>,
+  roaming: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a12 12 0 0 1 0 16M12 4a12 12 0 0 0 0 16" /></>,
+}
+
+function PlanFeature({ icon, children }) {
+  return <li>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{planIcon[icon]}</svg>
+    <span>{children}</span>
+  </li>
+}
+
+function PlanDetails({ planId }) {
   const [attempt, setAttempt] = useState(0)
   const plan = usePlan(planId, attempt)
-  if (!plan.data) return <section className="card" role="status">
-    {plan.status === 'loading' ? 'Loading plan…' : <>Plan details could not be loaded.
-      <button onClick={() => setAttempt(value => value + 1)}>Retry</button></>}
+  if (!planId) return <p role="alert">No plan selected.</p>
+  if (plan.status === 'loading') return <p role="status">Loading plan…</p>
+  if (plan.status !== 'ready') return <section className="card" role="status">
+    Plan details could not be loaded.<button onClick={() => setAttempt(value => value + 1)}>Retry</button>
   </section>
 
   const data = plan.data
   const money = currencyFormatter(data.currency)
-  return <section className="card overview-card">
-    <h2>Your plan</h2>
-    <p className="headline">{money(data.monthlyPlanFee)} <small>/ month</small></p>
-    <dl className="allowances">
-      <div><dt>Data</dt><dd>{data.includedDataGb} GB</dd></div>
-      <div><dt>Calls</dt><dd>{data.includedCallMinutes} minutes</dd></div>
-    </dl>
-    <details>
-      <summary className="action">View Details</summary>
-      <dl>
-        <div><dt>Extra data</dt><dd>{money(data.extraDataRatePerGb)} / GB</dd></div>
-        <div><dt>Extra calls</dt><dd>{money(data.extraCallRatePerMinute)} / minute</dd></div>
-        <div><dt>Roaming</dt><dd>{money(data.roamingRatePerDay)} / day</dd></div>
-      </dl>
-    </details>
+  const features = [
+    ['data', data.includedDataGb, <><strong>{data.includedDataGb} GB</strong> data</>],
+    ['calls', data.includedCallMinutes, <><strong>{data.includedCallMinutes} minutes</strong> of calls</>],
+    ['extra', data.extraDataRatePerGb, <><strong>{money(data.extraDataRatePerGb)}/GB</strong> after data limit</>],
+    ['extra', data.extraCallRatePerMinute, <><strong>{money(data.extraCallRatePerMinute)}/minute</strong> after call limit</>],
+    ['roaming', data.roamingRatePerDay, <><strong>{money(data.roamingRatePerDay)}/day</strong> roaming</>],
+  ].filter(([, value]) => Number(value) > 0)
+  return <section className="card plan-details">
+    {data.service && <h2>{data.service}</h2>}
+    <p className="plan-price">{money(data.monthlyPlanFee)}<span>/month</span></p>
+    <p className="plan-tax">+ GST</p>
+    {features.length > 0 && <>
+      <h3>Plan details</h3>
+      <ul className="plan-features">
+        {features.map(([icon, , text], index) => <PlanFeature key={index} icon={icon}>{text}</PlanFeature>)}
+      </ul>
+    </>}
   </section>
 }
 
-function GetPdf({ bill: currentBill, historyEntry }) {
+function GetPdf({ bill: currentBill, historyEntry, planId }) {
   const attemptId = useContext(AttemptContext)
   const [status, setStatus] = useState('ready')
 
   async function download() {
     setStatus('loading')
     try {
-      const bill = historyEntry ? await fetchIssuedBill(historyEntry, attemptId) : currentBill
+      const bill = historyEntry ? await fetchIssuedBill(historyEntry, attemptId, planId) : currentBill
       const { createBillPdf } = await import('../billPdf.js')
       const { issued, due } = issueDates(bill)
       const bytes = await createBillPdf(bill, {
@@ -122,7 +199,7 @@ function amountPayable(bill) {
   return bill.paymentStatus === 'PAID' ? 0 : bill.totalAmount
 }
 
-function BillCard({ bill, refreshBill, showViewBill = false }) {
+function BillCard({ bill, refreshBill }) {
   return <section className="card overview-card">
     <div className="summary-heading">
       <h2>{bill.billStatus === 'ESTIMATE' ? 'Estimated charges' : 'Amount payable'}</h2>
@@ -132,9 +209,8 @@ function BillCard({ bill, refreshBill, showViewBill = false }) {
     {bill.explanation && <p className="bill-explanation">{bill.explanation}</p>}
     <BillDates bill={bill} />
     <div className="bill-actions">
-      {showViewBill && <a className="action primary" href="#bill">View Bill</a>}
       <PayNow key={bill.billId} bill={bill} refreshBill={refreshBill} />
-      {!showViewBill && bill.billStatus === 'ISSUED' && <GetPdf bill={bill} />}
+      {bill.billStatus === 'ISSUED' && <GetPdf bill={bill} />}
     </div>
   </section>
 }
@@ -147,17 +223,20 @@ function BillTrend({ bills, currentBill }) {
   const [activeMonth, setActiveMonth] = useState(null)
   const [included, setIncluded] = useState({ extraDataCharge: true, extraCallCharge: true, roamingCharge: true })
   const visibleCharges = charges.filter(([key]) => key === 'planFee' || included[key])
+  const allCharges = visibleCharges.length === charges.length
   const latest = new Date(bills[0].billingMonth + '-01T00:00:00Z')
   const months = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(latest)
     date.setUTCMonth(date.getUTCMonth() - 5 + index)
     const month = date.toISOString().slice(0, 7)
     const bill = bills.find(entry => entry.billingMonth === month)
+    // With every charge shown, the bar is the full bill including taxes. A filtered view sums
+    // only the selected charges, before tax.
     let amount = null
-    if (bill?.breakdown) {
-      amount = visibleCharges.reduce((sum, [key]) => sum + bill.breakdown[key], 0)
-    } else if (bill && visibleCharges.length === charges.length) {
+    if (bill && allCharges) {
       amount = bill.totalAmount
+    } else if (bill?.breakdown) {
+      amount = visibleCharges.reduce((sum, [key]) => sum + bill.breakdown[key], 0)
     }
     return { month, date, bill, amount }
   })
@@ -185,7 +264,10 @@ function BillTrend({ bills, currentBill }) {
             <b>{monthLabel(month)}</b>
             {bill.breakdown ? <dl>{visibleCharges.map(([key, label]) => <div key={key}>
               <dt>{label}</dt><dd>{currencyFormatter(bill.currency)(bill.breakdown[key])}</dd>
-            </div>)}</dl> : <p>Breakup unavailable.</p>}
+            </div>)}
+            {allCharges && bill.breakdown.totalTax != null && <div>
+              <dt>Total taxes</dt><dd>{currencyFormatter(bill.currency)(bill.breakdown.totalTax)}</dd>
+            </div>}</dl> : <p>Breakup unavailable.</p>}
           </div>}
           <time dateTime={month} aria-label={monthLabel(month)}>
             {date.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })}
@@ -204,15 +286,15 @@ function BillTrend({ bills, currentBill }) {
   </section>
 }
 
-async function loadHistoryPage(before, signal, attemptId) {
-  const first = await fetchBillHistory(before, signal, attemptId)
+async function loadHistoryPage(before, signal, attemptId, planId) {
+  const first = await fetchBillHistory(before, signal, attemptId, planId)
   // On first load, fetch enough history for the six-month chart and cache it for View more.
   if (before || !first.nextBefore || first.bills.length >= 6) return first
-  const second = await fetchBillHistory(first.nextBefore, signal, attemptId)
+  const second = await fetchBillHistory(first.nextBefore, signal, attemptId, planId)
   return { bills: [...first.bills, ...second.bills], nextBefore: second.nextBefore }
 }
 
-function BillHistory({ currentBill, retry }) {
+function BillHistory({ currentBill, retry, planId }) {
   const attemptId = useContext(AttemptContext)
   const [visibleCount, setVisibleCount] = useState(historyStep)
   const [bills, setBills] = useState([])
@@ -222,7 +304,7 @@ function BillHistory({ currentBill, retry }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    loadHistoryPage(request.before, controller.signal, attemptId).then(page => {
+    loadHistoryPage(request.before, controller.signal, attemptId, planId).then(page => {
       if (controller.signal.aborted) return
       setBills(previous => [...previous, ...page.bills])
       setNextBefore(page.nextBefore)
@@ -231,7 +313,7 @@ function BillHistory({ currentBill, retry }) {
       if (!controller.signal.aborted) setStatus('error')
     })
     return () => controller.abort()
-  }, [request, attemptId])
+  }, [request, attemptId, planId])
 
   const visibleBills = bills.slice(0, visibleCount)
 
@@ -252,10 +334,10 @@ function BillHistory({ currentBill, retry }) {
       {bills.length > 0 && <table className="bill-history">
         <thead><tr><th scope="col">Billing month</th><th scope="col">Bill amount</th></tr></thead>
         <tbody>{visibleBills.map(bill => <tr key={bill.billId}>
-          <td><a href={bill.billingMonth === currentBill.billingMonth ? '#bill' : `#bill/${bill.billingMonth}`}>
+          <td><a href={billPath(bill.billingMonth === currentBill.billingMonth ? '#bill' : `#bill/${bill.billingMonth}`, planId)}>
             {monthLabel(bill.billingMonth)}
           </a></td>
-          <td>{currencyFormatter(bill.currency)(bill.totalAmount)} <GetPdf historyEntry={bill} /></td>
+          <td>{currencyFormatter(bill.currency)(bill.totalAmount)} <GetPdf historyEntry={bill} planId={planId} /></td>
         </tr>)}</tbody>
       </table>}
       {status === 'loading' && <p role="status">Loading bill history…</p>}
@@ -310,7 +392,7 @@ function BillChanges({ bill, prior, money }) {
   </section>
 }
 
-function BillView({ bill, previousBill, retry, refreshBill, historical }) {
+function BillView({ bill, previousBill, retry, refreshBill, historical, planId }) {
   const money = currencyFormatter(bill.currency)
 
   return <>
@@ -326,18 +408,19 @@ function BillView({ bill, previousBill, retry, refreshBill, historical }) {
           <dd>{money(bill.breakdown[key])}</dd>
         </div>
       })}
+        {bill.breakdown.totalTax != null && <div><dt>Total taxes</dt><dd>{money(bill.breakdown.totalTax)}</dd></div>}
         <div><dt><strong>Total bill amount</strong></dt><dd>{money(bill.totalAmount)}</dd></div>
       </dl>
     </section>
     {previousBill && <BillChanges bill={bill} prior={previousBill} money={money} />}
-    {!historical && <BillHistory currentBill={bill} retry={retry} />}
+    {!historical && <BillHistory currentBill={bill} retry={retry} planId={planId} />}
   </>
 }
 
-function HistoricalBill({ month, retry }) {
+function HistoricalBill({ month, retry, planId }) {
   const [revision, setRevision] = useState(0)
-  const current = useBill(month, revision)
-  const history = useBillHistoryBefore(month)
+  const current = useBill(month, revision, planId)
+  const history = useBillHistoryBefore(month, planId)
   if (!current.data) {
     return <section className="card" role="status">
       {current.status === 'loading' ? 'Loading your bill…' :
@@ -356,62 +439,96 @@ function HistoricalBill({ month, retry }) {
   </>
 }
 
-function GenerateBill() {
+function GenerateBill({ retry }) {
   const attemptId = useContext(AttemptContext)
+  const users = useActiveUsers()
+  const [userId, setUserId] = useState('')
+  const plans = useUserPlans(userId)
+  const [planId, setPlanId] = useState('')
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
   async function submit(event) {
     event.preventDefault()
+    const recipient = users.data?.find(user => user.userId === userId)
+    if (!recipient || !planId || !month || busy) return
     setBusy(true)
     setMessage('')
     try {
-      const result = await generateBill(month, attemptId)
-      setMessage(<>Generated {result.billId} (revision {result.revision}). <a href={`#bill/${month}`}>View bill</a></>)
+      const result = await generateBill(month, userId, planId, attemptId)
+      setMessage(`Generated ${result.billId} (revision ${result.revision}) for ${recipient.name} (${userId}), ${planId}, for ${month}.`)
     } catch (error) {
-      setMessage(error instanceof TypeError ? 'Connection failed. Try again.' : error.message)
+      setMessage(error instanceof TypeError ? 'Connection lost. Check whether the bill was issued before trying again.' : error.message)
     } finally {
       setBusy(false)
     }
   }
 
-  return <form className="card" onSubmit={submit}>
+  return <form className="card generate-form" onSubmit={submit}>
     <h2>Generate bill</h2>
-    <input type="month" value={month} onChange={event => setMonth(event.target.value)} required />
-    <button type="submit" className="action primary" disabled={busy || !month}>
+    <label htmlFor="bill-user">User</label>
+    <select id="bill-user" value={userId} disabled={busy || !users.data?.length} required
+      onChange={event => { setUserId(event.target.value); setPlanId(''); setMessage('') }}>
+      <option value="">Select a user</option>
+      {users.data?.map(user => <option key={user.userId} value={user.userId}>{user.name} ({user.userId})</option>)}
+    </select>
+    {users.status === 'loading' && <p role="status">Loading active users…</p>}
+    {users.status === 'ready' && !users.data.length && <p role="status">No active users available.</p>}
+    {users.status !== 'ready' && users.status !== 'loading' && <p role="alert">
+      Could not load active users. <button type="button" onClick={retry}>Retry</button>
+    </p>}
+    <label htmlFor="bill-plan">Plan</label>
+    <select id="bill-plan" value={planId} required
+      disabled={busy || !userId || plans.status !== 'ready' || !plans.data.length}
+      onChange={event => { setPlanId(event.target.value); setMessage('') }}>
+      <option value="">{userId ? 'Select a plan' : 'Select a user first'}</option>
+      {userId && plans.data?.map(plan => <option key={plan.planId} value={plan.planId}>{plan.planId} ({plan.service})</option>)}
+    </select>
+    {userId && plans.status === 'loading' && <p role="status">Loading active plans…</p>}
+    {userId && plans.status === 'ready' && !plans.data.length && <p role="status">This user has no active plans.</p>}
+    {userId && (plans.status === 'error' || plans.status === 'missing') && <p role="alert">
+      Could not load this user's plans. <button type="button" onClick={retry}>Retry</button>
+    </p>}
+    <label htmlFor="bill-month">Billing month</label>
+    <input id="bill-month" type="month" value={month} disabled={busy} required
+      onChange={event => { setMonth(event.target.value); setMessage('') }} />
+    <button type="submit" className="action primary" disabled={busy || !month || !userId || !planId}>
       {busy ? 'Generating…' : 'Generate'}
     </button>
     {message && <p role="status">{message}</p>}
   </form>
 }
 
-function LatestBill({ detail, retry }) {
+function LatestBill({ retry, planId }) {
   const [revision, setRevision] = useState(0)
-  const result = useLatestBills(revision)
+  const result = useLatestBills(revision, planId)
   if (result.status === 'loading') return <p role="status">Loading your bill…</p>
   if (result.status !== 'ready') return <section className="card" role="status">
     Your bill could not be loaded.<button onClick={retry}>Retry</button>
   </section>
   const { latestBill, previousBill } = result.data
-  if (!latestBill) return <p>No bills available.</p>
+  if (!latestBill) return <p>{planId ? 'No bill has been issued for this plan yet.' : 'No bills available.'}</p>
 
   const refreshBill = () => setRevision(value => value + 1)
-  return detail
-    ? <BillView bill={latestBill} previousBill={previousBill} retry={retry} refreshBill={refreshBill} />
-    : <>
-        <PlanCard planId={latestBill.planId} />
-        <BillCard bill={latestBill} refreshBill={refreshBill} showViewBill />
-      </>
+  return <BillView planId={planId} bill={latestBill} previousBill={previousBill} retry={retry} refreshBill={refreshBill} />
+}
+
+function GenerationPage({ retry }) {
+  const user = useCurrentUser()
+  if (user.status === 'loading') return <p role="status">Checking access…</p>
+  if (user.status !== 'ready') return <p role="alert">Could not check access. Reload to try again.</p>
+  return user.data.permissions.includes('BILL_GRANT') ? <GenerateBill retry={retry} /> : <p role="alert">You don’t have permission to generate bills.</p>
 }
 
 export default function Dashboard() {
-  const user = useCurrentUser()
-  const canGenerate = user.status === 'ready' && user.data.permissions.includes('BILL_GRANT')
   const [hash, setHash] = useState(() => window.location.hash)
-  const selectedMonth = /^#bill\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(hash)?.[1]
+  const [route, query] = hash.split('?')
+  const planId = new URLSearchParams(query).get('planId')
+  const selectedMonth = /^#bill\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(route)?.[1]
   const generate = hash === '#generate'
-  const detail = hash === '#bill' || Boolean(selectedMonth) || generate
+  const planPage = route === '#plan'
+  const detail = route === '#bill' || Boolean(selectedMonth) || generate || planPage
   useEffect(() => {
     function navigate() {
       setHash(window.location.hash)
@@ -420,10 +537,10 @@ export default function Dashboard() {
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
-  return <BillVisit key={hash} detail={detail} selectedMonth={selectedMonth} generate={generate} canGenerate={canGenerate} userStatus={user.status} />
+  return <BillVisit key={hash} planId={planId} detail={detail} selectedMonth={selectedMonth} generate={generate} planPage={planPage} />
 }
 
-function BillVisit({ detail, selectedMonth, generate, canGenerate, userStatus }) {
+function BillVisit({ planId, detail, selectedMonth, generate, planPage }) {
   const [attemptId, setAttemptId] = useState(() => detail ? newAttemptId() : null)
   const [retryCount, setRetryCount] = useState(0)
   function retry() {
@@ -431,11 +548,11 @@ function BillVisit({ detail, selectedMonth, generate, canGenerate, userStatus })
     else setRetryCount(count => count + 1)
   }
   return <AttemptContext.Provider value={attemptId}>
-    <BillPage key={attemptId ?? retryCount} detail={detail} selectedMonth={selectedMonth} generate={generate} canGenerate={canGenerate} userStatus={userStatus} retry={retry} />
+    <BillPage key={attemptId ?? retryCount} planId={planId} detail={detail} selectedMonth={selectedMonth} generate={generate} planPage={planPage} retry={retry} />
   </AttemptContext.Provider>
 }
 
-function BillPage({ detail, selectedMonth, generate, canGenerate, userStatus, retry }) {
+function BillPage({ planId, detail, selectedMonth, generate, planPage, retry }) {
   const [logoutState, setLogoutState] = useState('idle')
 
   async function handleLogout() {
@@ -446,14 +563,6 @@ function BillPage({ detail, selectedMonth, generate, canGenerate, userStatus, re
     } catch {
       setLogoutState('error')
     }
-  }
-
-  let generationPage
-  if (generate) {
-    if (userStatus === 'loading') generationPage = <p role="status">Checking access…</p>
-    else if (userStatus !== 'ready') generationPage = <p role="alert">Could not check access. Reload to try again.</p>
-    else if (canGenerate) generationPage = <GenerateBill />
-    else generationPage = <p role="alert">You don’t have permission to generate bills.</p>
   }
 
   return <main>
@@ -468,15 +577,14 @@ function BillPage({ detail, selectedMonth, generate, canGenerate, userStatus, re
       </button>
     </header>
     {logoutState === 'error' && <p role="alert">Could not log out. Please try again.</p>}
-    <div className="toolbar">
-      {detail && <a className="back-link" href={selectedMonth ? '#bill' : '#overview'}>
+    {detail && <div className="toolbar">
+      <a className="back-link" href={selectedMonth ? billPath('#bill', planId) : '#overview'}>
         {selectedMonth ? 'Back to latest bill' : 'Back to overview'}
-      </a>}
-      {!detail && <h1>Postpaid</h1>}
-      {!detail && canGenerate && <a href="#generate">Generate bill</a>}
-    </div>
-    {generate ? generationPage : selectedMonth
-      ? <HistoricalBill month={selectedMonth} retry={retry} />
-      : <LatestBill detail={detail} retry={retry} />}
+      </a>
+    </div>}
+    {!detail ? <DashboardOverview /> : generate ? <GenerationPage retry={retry} />
+      : planPage ? <PlanDetails planId={planId} /> : selectedMonth
+      ? <HistoricalBill planId={planId} month={selectedMonth} retry={retry} />
+      : <LatestBill planId={planId} retry={retry} />}
   </main>
 }

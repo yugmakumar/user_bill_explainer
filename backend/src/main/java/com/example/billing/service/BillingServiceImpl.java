@@ -1,9 +1,11 @@
 package com.example.billing.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 import java.util.NoSuchElementException;
 import java.util.concurrent.TimeUnit;
@@ -52,14 +54,18 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public GenerationResult generateBill(String email, YearMonth month) {
-		var account = users.getUserByEmail(email);
+	public GenerationResult generateBill(String operatorEmail, String userId, String planId, YearMonth month) {
+		users.getUserByEmail(operatorEmail);
+		var account = users.getActiveUserById(userId);
+		if (plans.findActivePlansByUserId(userId).stream().noneMatch(plan -> plan.planId().equals(planId))) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select one of the user's active plans.");
+		}
 		long started = System.nanoTime();
 		log.info("Bill generation started: month={}", month);
 		Bill bill;
 		try {
-			int revision = repository.findIssuedBill(account.userId(), month).map(Bill::revision).orElse(0) + 1;
-			bill = repository.appendRevision(calculateIssuedBill(account, month, revision));
+			int revision = repository.findIssuedBill(account.userId(), month, planId).map(Bill::revision).orElse(0) + 1;
+			bill = repository.appendRevision(calculateIssuedBill(account, planId, month, revision));
 		} catch (ResponseStatusException ex) {
 			log.warn("Bill generation rejected: month={} status={} reason={}", month, ex.getStatusCode().value(), ex.getReason());
 			throw ex;
@@ -89,11 +95,15 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public Bill getBill(String email, YearMonth month) {
+	public Bill getBill(String email, YearMonth month, String planId) {
 		var account = users.getUserByEmail(email);
+		if (planId != null) {
+			return repository.findIssuedBill(account.userId(), month, planId).map(this::withBillDetails)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No issued bill for this plan and month."));
+		}
 		return repository.findIssuedBill(account.userId(), month)
 				.map(this::withBillDetails)
-				.orElseGet(() -> previewBill(account, month));
+				.orElseGet(() -> previewBill(account, null, month));
 	}
 
 	private Bill withBillDetails(Bill bill) {
@@ -102,18 +112,18 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public LatestBills getLatestBills(String email) {
+	public LatestBills getLatestBills(String email, String planId) {
 		var account = users.getUserByEmail(email);
-		var bills = repository.findLatestBills(account.userId(), null, 2);
+		var bills = repository.findLatestBills(account.userId(), null, 2, planId);
 		return new LatestBills(bills.isEmpty() ? null : withBillDetails(bills.get(0)),
 				bills.size() < 2 ? null : withBillDetails(bills.get(1)));
 	}
 
 	@Override
-	public BillHistoryPage getBillHistory(String email, YearMonth before) {
+	public BillHistoryPage getBillHistory(String email, YearMonth before, String planId) {
 		var account = users.getUserByEmail(email);
 		final int pageSize = 4;
-		var page = repository.findLatestBills(account.userId(), before, pageSize + 1);
+		var page = repository.findLatestBills(account.userId(), before, pageSize + 1, planId);
 		var entries = page.stream().limit(pageSize)
 				.map(b -> new BillHistoryPage.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
 				.toList();
@@ -123,24 +133,24 @@ public class BillingServiceImpl implements BillingService {
 
 	private record BillingPeriod(BillingCycle cycle, MonthlyUsage usage, LocalDate today) {}
 
-	private BillingPeriod loadBillingPeriod(User account, YearMonth month) {
+	private BillingPeriod loadBillingPeriod(User account, String planId, YearMonth month) {
 		var cycle = BillingCycle.endingIn(month, account.cycleStartDay());
-		var usage = repository.findUsageByUserIdAndMonth(account.userId(), month).orElseThrow(NoSuchElementException::new);
+		var usage = repository.findUsageByUserIdAndMonth(account.userId(), planId, month).orElseThrow(NoSuchElementException::new);
 		var today = LocalDate.now(clock);
 		if (today.isBefore(cycle.start())) throw new NoSuchElementException();
 		return new BillingPeriod(cycle, usage, today);
 	}
 
-	private Bill calculateIssuedBill(User account, YearMonth month, int revision) {
-		var period = loadBillingPeriod(account, month);
+	private Bill calculateIssuedBill(User account, String planId, YearMonth month, int revision) {
+		var period = loadBillingPeriod(account, planId, month);
 		if (!period.today().isAfter(period.cycle().end())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Billing cycle is still open");
 		}
 		return calculateBill(period, period.today(), revision);
 	}
 
-	private Bill previewBill(User account, YearMonth month) {
-		var period = loadBillingPeriod(account, month);
+	private Bill previewBill(User account, String planId, YearMonth month) {
+		var period = loadBillingPeriod(account, planId, month);
 		if (period.today().isAfter(period.cycle().end())) {
 			var pending = new ResponseStatusException(HttpStatus.CONFLICT, "Bill pending generation");
 			pending.getBody().setProperty("code", "BILL_NOT_ISSUED");
@@ -152,6 +162,11 @@ public class BillingServiceImpl implements BillingService {
 	@Override
 	public Optional<TelecomPlan> findPlan(String planId) {
 		return plans.findPlanById(planId);
+	}
+
+	@Override
+	public List<TelecomPlan> getActivePlansByUserId(String userId) {
+		return plans.findActivePlansByUserId(userId);
 	}
 
 	private Bill calculateBill(BillingPeriod period, LocalDate issuedAt, Integer revision) {
@@ -172,13 +187,19 @@ public class BillingServiceImpl implements BillingService {
 		var extraData = new Bill.UsageCharge(extraDataGb, terms.extraDataRatePerGb());
 		var extraCalls = new Bill.UsageCharge(BigDecimal.valueOf(extraMinutes), terms.extraCallRatePerMinute());
 		var roaming = new Bill.UsageCharge(BigDecimal.valueOf(billUsage.roamingDays()), terms.roamingRatePerDay());
-		var breakdown = new Bill.Breakdown(terms.monthlyPlanFee(), chargeAmount(extraData), chargeAmount(extraCalls),
-				chargeAmount(roaming), extraData, extraCalls, roaming);
-		var total = breakdown.planFee().add(breakdown.extraDataCharge())
-				.add(breakdown.extraCallCharge()).add(breakdown.roamingCharge());
+		var extraDataCharge = chargeAmount(extraData);
+		var extraCallCharge = chargeAmount(extraCalls);
+		var roamingCharge = chargeAmount(roaming);
+		var subtotal = terms.monthlyPlanFee().add(extraDataCharge).add(extraCallCharge).add(roamingCharge);
+		var cgst = taxCharge(subtotal, CGST_RATE);
+		var sgst = taxCharge(subtotal, SGST_RATE);
+		var totalTax = cgst.amount().add(sgst.amount());
+		var breakdown = new Bill.Breakdown(terms.monthlyPlanFee(), extraDataCharge, extraCallCharge,
+				roamingCharge, extraData, extraCalls, roaming, subtotal, cgst, sgst, totalTax);
+		var total = subtotal.add(totalTax);
 
 		String userNumber = usage.userId().replaceFirst("^CUST-", "");
-		String billId = "BILL-" + usage.billingMonth() + "-" + userNumber;
+		String billId = "BILL-" + usage.billingMonth() + "-" + userNumber + "-" + plan.planId();
 		if (revision != null && revision > 1) billId += "-R" + revision;
 		var bill = new Bill(billId, usage.userId(), plan.planId(), usage.billingMonth().toString(),
 				plan.currency(), total, issuedAt == null ? null : "UNPAID", breakdown, cycle.start(), cycle.end(),
@@ -189,5 +210,13 @@ public class BillingServiceImpl implements BillingService {
 
 	private static BigDecimal chargeAmount(Bill.UsageCharge charge) {
 		return charge.quantity().multiply(charge.unitRate());
+	}
+
+	// GST on telecom services: 18%, split equally between central and state tax.
+	private static final BigDecimal CGST_RATE = new BigDecimal("0.09");
+	private static final BigDecimal SGST_RATE = new BigDecimal("0.09");
+
+	private static Bill.TaxCharge taxCharge(BigDecimal subtotal, BigDecimal rate) {
+		return new Bill.TaxCharge(rate, subtotal.multiply(rate).setScale(2, RoundingMode.HALF_UP));
 	}
 }

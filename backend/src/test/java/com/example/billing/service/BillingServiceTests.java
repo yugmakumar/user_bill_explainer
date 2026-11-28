@@ -53,8 +53,9 @@ class BillingServiceTests {
 		var plans = org.mockito.Mockito.mock(PlanRepository.class);
 		stubPlan(plans);
 		var clock = Clock.fixed(Instant.parse("2026-11-01T00:00:00Z"), ZoneId.of("Asia/Kolkata"));
-		org.mockito.Mockito.when(users.findByEmail("alice@example.test")).thenReturn(Optional.of(
-				new User(1L, null, null, "CUST-001", null, true, 1, "USER")));
+		var alice = new User(1L, "alice@example.test", null, "CUST-001", "Alice", true, 1, "ADMIN");
+		when(users.findByEmail(alice.email())).thenReturn(Optional.of(alice));
+		when(users.findByUserId(alice.userId())).thenReturn(Optional.of(alice));
 		service = new BillingServiceImpl(repository, plans, clock, explanationHistory, explanationService, org.mockito.Mockito.mock(PaymentRepository.class), new UserDetailsServiceImpl(users));
 	}
 
@@ -63,7 +64,7 @@ class BillingServiceTests {
 		var cycle = BillingCycle.endingIn(month, startDay);
 		var usage = new MonthlyUsage(userId, "PLAN-499", month, BigDecimal.valueOf(data), calls, roaming,
 				cycle.start(), cycle.end());
-		doReturn(Optional.of(usage)).when(repository).findUsageByUserIdAndMonth(userId, month);
+		doReturn(Optional.of(usage)).when(repository).findUsageByUserIdAndMonth(eq(userId), any(), eq(month));
 	}
 
 	private static Attempt attempt(String billId, String status, String piiStatus, String finishedAt, String text) {
@@ -75,7 +76,7 @@ class BillingServiceTests {
 	@Test
 	void attachesLatestSuccessfulExplanationOnlyWhenReadingTheIssuedBill() {
 		var month = YearMonth.of(2026, 10);
-		service.generateBill("alice@example.test", month);
+		service.generateBill("alice@example.test", "CUST-001", "PLAN-499", month);
 		var bill = service.getBill("alice@example.test", month);
 		assertThat(bill.explanation()).isNull();
 		var original = List.copyOf(bills);
@@ -91,13 +92,16 @@ class BillingServiceTests {
 	@Test
 	void calculatesBothMockBills() {
 		var septemberMonth = YearMonth.of(2026, 9);
-		service.generateBill("alice@example.test", septemberMonth);
+		service.generateBill("alice@example.test", "CUST-001", "PLAN-499", septemberMonth);
 		var september = service.getBill("alice@example.test", septemberMonth);
 		assertThat(september.breakdown().extraCallCharge()).isEqualByComparingTo("50");
-		assertThat(september.totalAmount()).isEqualByComparingTo("599");
+		assertThat(september.breakdown().subtotal()).isEqualByComparingTo("599");
+		assertThat(september.breakdown().cgst().amount()).isEqualByComparingTo("53.91");
+		assertThat(september.breakdown().sgst().amount()).isEqualByComparingTo("53.91");
+		assertThat(september.totalAmount()).isEqualByComparingTo("706.82");
 
 		var octoberMonth = YearMonth.of(2026, 10);
-		service.generateBill("alice@example.test", octoberMonth);
+		service.generateBill("alice@example.test", "CUST-001", "PLAN-499", octoberMonth);
 		var october = service.getBill("alice@example.test", octoberMonth);
 		assertThat(october.breakdown().extraDataCharge()).isEqualByComparingTo("150");
 		assertThat(october.breakdown().extraCallCharge()).isZero();
@@ -108,17 +112,19 @@ class BillingServiceTests {
 		assertThat(october.breakdown().extraCalls().unitRate()).isEqualByComparingTo("2");
 		assertThat(october.breakdown().roaming().quantity()).isEqualByComparingTo("2");
 		assertThat(october.breakdown().roaming().unitRate()).isEqualByComparingTo("100");
-		assertThat(october.totalAmount()).isEqualByComparingTo("849");
+		assertThat(october.breakdown().subtotal()).isEqualByComparingTo("849");
+		assertThat(october.breakdown().totalTax()).isEqualByComparingTo("152.82");
+		assertThat(october.totalAmount()).isEqualByComparingTo("1001.82");
 		assertThat(october.paymentStatus()).isEqualTo("UNPAID");
 	}
 
 	@Test
 	void savesPlanTermsAndUsageWithTheIssuedBill() {
 		var month = YearMonth.of(2026, 10);
-		service.generateBill("alice@example.test", month);
+		service.generateBill("alice@example.test", "CUST-001", "PLAN-499", month);
 		var saved = repository.findIssuedBill("CUST-001", month).orElseThrow();
 
-		org.mockito.Mockito.verify(explanationService).explainIfMissing(saved);
+		org.mockito.Mockito.verify(explanationService).explain(saved);
 		assertThat(saved.planTerms().monthlyPlanFee()).isEqualByComparingTo("499");
 		assertThat(saved.planTerms().includedDataGb()).isEqualTo(12);
 		assertThat(saved.planTerms().includedCallMinutes()).isEqualTo(100);
@@ -132,17 +138,18 @@ class BillingServiceTests {
 
 	@Test
 	void usesTheUsersBillingCycleStartDay() {
-		org.mockito.Mockito.when(users.findByEmail("bob@example.test")).thenReturn(Optional.of(
-				new User(2L, null, null, "CUST-002", null, true, 22, "USER")));
+		var bob = new User(2L, "bob@example.test", null, "CUST-002", "Bob", true, 22, "USER");
+		when(users.findByEmail(bob.email())).thenReturn(Optional.of(bob));
+		when(users.findByUserId(bob.userId())).thenReturn(Optional.of(bob));
 		var month = YearMonth.of(2026, 10);
-		service.generateBill("bob@example.test", month);
+		service.generateBill("alice@example.test", "CUST-002", "PLAN-499", month);
 		assertThat(service.getBill("bob@example.test", month).cycleStart()).isEqualTo("2026-09-22");
 	}
 
 	@Test
 	void reportsMissingUsageForAnExistingUser() {
-		doReturn(Optional.empty()).when(repository).findUsageByUserIdAndMonth("CUST-001", YearMonth.of(2026, 11));
-		assertThatThrownBy(() -> service.generateBill("alice@example.test", YearMonth.of(2026, 11)))
+		doReturn(Optional.empty()).when(repository).findUsageByUserIdAndMonth("CUST-001", "PLAN-499", YearMonth.of(2026, 11));
+		assertThatThrownBy(() -> service.generateBill("alice@example.test", "CUST-001", "PLAN-499", YearMonth.of(2026, 11)))
 				.isInstanceOf(NoSuchElementException.class);
 	}
 }

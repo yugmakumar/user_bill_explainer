@@ -25,13 +25,15 @@ public class SecurityConfig {
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		var api = pathPattern("/api/**");
-		var generateBill = pathPattern(HttpMethod.POST, "/api/v1/me/bills/{month}/generate");
+		var generateBill = pathPattern(HttpMethod.POST, "/api/v1/bills/{month}/generate");
+		var activeUsers = pathPattern(HttpMethod.GET, "/api/v1/users/active");
+		var userPlans = pathPattern(HttpMethod.GET, "/api/v1/users/{userId}/plans");
 		var webhook = pathPattern(HttpMethod.POST, "/api/v1/payments/webhook");
 
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(pathPattern(HttpMethod.GET, "/api/csrf"), webhook).permitAll()
-						.requestMatchers(generateBill).hasAuthority(BILL_GRANT)
+						.requestMatchers(activeUsers, userPlans, generateBill).hasAuthority(BILL_GRANT)
 						.anyRequest().authenticated())
 				.formLogin(form -> form.loginPage("/login")
 						.loginProcessingUrl("/api/login")

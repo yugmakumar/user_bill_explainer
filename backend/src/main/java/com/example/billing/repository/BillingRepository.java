@@ -2,16 +2,22 @@ package com.example.billing.repository;
 
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 
 import com.example.billing.model.Bill;
+import com.example.billing.dto.DashboardResponse.BillSummary;
 import com.example.billing.model.MonthlyUsage;
 
 public interface BillingRepository {
 	Optional<Bill> findBillById(String billId);
 
-	Optional<Bill> findIssuedBill(String userId, YearMonth month);
+	default Optional<Bill> findIssuedBill(String userId, YearMonth month) {
+		return findIssuedBill(userId, month, null);
+	}
+
+	Optional<Bill> findIssuedBill(String userId, YearMonth month, String planId);
 
 	int MAX_LATEST_BILLS = 12;
 
@@ -21,10 +27,14 @@ public interface BillingRepository {
 	 * @param before only months earlier than this one, or {@code null} for no limit
 	 * @param n how many months to return, from 1 to {@link #MAX_LATEST_BILLS}
 	 */
-	List<Bill> findLatestBills(String userId, YearMonth before, int n);
+	List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId);
+
+	/** Returns the latest issued bill summary for each requested plan that has one. */
+	Map<String, BillSummary> findLatestBillSummaries(String userId, List<String> planIds);
 
 	/** Saves this bill revision. The caller sets the revision number. */
 	Bill appendRevision(Bill bill);
 
-	Optional<MonthlyUsage> findUsageByUserIdAndMonth(String userId, YearMonth month);
+	/** Usage for one plan in the user's billing cycle; with a null plan, the user's only plan. */
+	Optional<MonthlyUsage> findUsageByUserIdAndMonth(String userId, String planId, YearMonth month);
 }

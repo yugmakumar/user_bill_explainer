@@ -29,22 +29,26 @@ public class IssuedBillFixture {
 		doAnswer(call -> {
 			String userId = call.getArgument(0);
 			YearMonth month = call.getArgument(1);
+			String planId = call.getArgument(2);
 			return bills.stream()
 					.filter(bill -> bill.userId().equals(userId) && bill.billingMonth().equals(month.toString()))
+					.filter(bill -> planId == null || planId.equals(bill.planId()) && "ISSUED".equals(bill.billStatus()))
 					.max(Comparator.comparingInt(Bill::revision));
-		}).when(repository).findIssuedBill(anyString(), any(YearMonth.class));
+		}).when(repository).findIssuedBill(anyString(), any(YearMonth.class), any());
 		doAnswer(call -> {
 			String userId = call.getArgument(0);
 			YearMonth before = call.getArgument(1);
 			int n = call.getArgument(2);
+			String planId = call.getArgument(3);
 			return bills.stream()
 					.filter(bill -> bill.userId().equals(userId))
+					.filter(bill -> planId == null || planId.equals(bill.planId()) && "ISSUED".equals(bill.billStatus()))
 					.filter(bill -> before == null || YearMonth.parse(bill.billingMonth()).isBefore(before))
 					.collect(Collectors.toMap(Bill::billingMonth, bill -> bill,
 							(a, b) -> a.revision() >= b.revision() ? a : b))
 					.values().stream().sorted(Comparator.comparing(Bill::billingMonth).reversed())
 					.limit(n).toList();
-		}).when(repository).findLatestBills(anyString(), any(), anyInt());
+		}).when(repository).findLatestBills(anyString(), any(), anyInt(), any());
 		doAnswer(call -> {
 			Bill bill = call.getArgument(0);
 			bills.add(bill);

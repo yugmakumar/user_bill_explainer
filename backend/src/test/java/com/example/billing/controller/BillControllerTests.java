@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.dto.ActiveUser;
 import com.example.billing.repository.PaymentRepository;
 import com.example.billing.repository.UserRepository;
 import com.example.billing.repository.PlanRepository;
@@ -107,11 +108,17 @@ class BillControllerTests {
 		String access = "/api/me";
 		mvc.perform(get(access)).andExpect(status().isUnauthorized());
 		// An invalid month lets us verify the admin reaches the controller without issuing a bill.
-		String generate = "/api/v1/me/bills/invalid/generate";
+		String generate = "/api/v1/bills/invalid/generate";
+		String activeUsers = "/api/v1/users/active";
+		String userPlans = "/api/v1/users/CUST-001/plans";
+		mvc.perform(get(activeUsers)).andExpect(status().isUnauthorized());
+		mvc.perform(get(userPlans)).andExpect(status().isUnauthorized());
 		mvc.perform(post(generate)).andExpect(status().isUnauthorized());
 		var cookie = mvc.perform(authenticatedGet(access)).andExpect(status().isOk())
 				.andExpect(content().json("{\"permissions\":[]} ", org.springframework.test.json.JsonCompareMode.STRICT))
 				.andReturn().getResponse().getCookie("XSRF-TOKEN");
+		mvc.perform(get(activeUsers).session(session)).andExpect(status().isForbidden());
+		mvc.perform(get(userPlans).session(session)).andExpect(status().isForbidden());
 		mvc.perform(post(generate).session(session).cookie(cookie).header("X-XSRF-TOKEN", cookie.getValue()))
 				.andExpect(status().isForbidden());
 
@@ -122,7 +129,13 @@ class BillControllerTests {
 		var adminCookie = mvc.perform(get(access).session(adminSession)).andExpect(status().isOk())
 				.andExpect(content().json("{\"permissions\":[\"BILL_GRANT\"]}", org.springframework.test.json.JsonCompareMode.STRICT))
 				.andReturn().getResponse().getCookie("XSRF-TOKEN");
-		mvc.perform(post(generate).session(adminSession).cookie(adminCookie).header("X-XSRF-TOKEN", adminCookie.getValue()))
+		doReturn(List.of(new ActiveUser("CUST-001", "Alice"))).when(users).findActiveUsers();
+		mvc.perform(get(activeUsers).session(adminSession)).andExpect(status().isOk())
+				.andExpect(content().json("[{\"userId\":\"CUST-001\",\"name\":\"Alice\"}]", org.springframework.test.json.JsonCompareMode.STRICT));
+		mvc.perform(get(userPlans).session(adminSession)).andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].planId").value("PLAN-499"));
+		mvc.perform(post(generate).contentType("application/json").content("{\"userId\":\"CUST-001\",\"planId\":\"PLAN-499\"}")
+				.session(adminSession).cookie(adminCookie).header("X-XSRF-TOKEN", adminCookie.getValue()))
 				.andExpect(status().isBadRequest());
 	}
 
@@ -268,7 +281,7 @@ class BillControllerTests {
 	void returnsStructuredErrors() throws Exception {
 		mvc.perform(authenticatedGet(PATH, "2026-13")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
 		doReturn(Optional.empty()).when(repository).findIssuedBill("CUST-001", java.time.YearMonth.of(2026, 11));
-		doReturn(Optional.empty()).when(repository).findUsageByUserIdAndMonth("CUST-001", java.time.YearMonth.of(2026, 11));
+		doReturn(Optional.empty()).when(repository).findUsageByUserIdAndMonth("CUST-001", null, java.time.YearMonth.of(2026, 11));
 		mvc.perform(authenticatedGet(PATH, "2026-11")).andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
 	}
 }

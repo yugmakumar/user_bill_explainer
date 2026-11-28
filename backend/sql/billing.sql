@@ -19,14 +19,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS app_user_email_lower ON app_user (lower(email)
 
 CREATE TABLE plans (
     plan_id text PRIMARY KEY,
+    service text CHECK (service IN ('prepaid', 'postpaid', 'wifi')),
     currency char(3) NOT NULL,
     monthly_plan_fee numeric NOT NULL CHECK (monthly_plan_fee >= 0),
     included_data_gb integer NOT NULL CHECK (included_data_gb >= 0),
     extra_data_rate_per_gb numeric NOT NULL CHECK (extra_data_rate_per_gb >= 0),
     included_call_minutes integer NOT NULL CHECK (included_call_minutes >= 0),
     extra_call_rate_per_minute numeric NOT NULL CHECK (extra_call_rate_per_minute >= 0),
-    roaming_rate_per_day numeric NOT NULL CHECK (roaming_rate_per_day >= 0)
+    roaming_rate_per_day numeric NOT NULL CHECK (roaming_rate_per_day >= 0),
+    UNIQUE (plan_id, service)
 );
+
+CREATE TABLE user_plan (
+    user_id text NOT NULL REFERENCES app_user(user_id),
+    plan_id text NOT NULL,
+    service text NOT NULL,
+    effective_from timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (user_id, service, effective_from),
+    FOREIGN KEY (plan_id, service) REFERENCES plans(plan_id, service)
+);
+
+CREATE UNIQUE INDEX user_plan_one_active_per_service
+    ON user_plan (user_id, service) WHERE is_active;
 
 CREATE TABLE daily_usage (
     user_id text NOT NULL REFERENCES app_user (user_id),
@@ -35,7 +50,7 @@ CREATE TABLE daily_usage (
     data_used_gb numeric NOT NULL CHECK (data_used_gb >= 0),
     call_minutes_used integer NOT NULL CHECK (call_minutes_used >= 0),
     used_roaming boolean NOT NULL,
-    PRIMARY KEY (user_id, usage_date)
+    PRIMARY KEY (user_id, plan_id, usage_date)
 );
 
 -- Insert one complete Bill object per revision. PostgreSQL extracts the lookup keys.
@@ -49,7 +64,8 @@ CREATE TABLE bills (
         NOT NULL CHECK (billing_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
     revision integer GENERATED ALWAYS AS ((bill_snapshot ->> 'revision')::integer) STORED
         NOT NULL CHECK (revision >= 1),
-    UNIQUE (user_id, billing_month, revision)
+    plan_id text GENERATED ALWAYS AS (bill_snapshot ->> 'planId') STORED NOT NULL,
+    UNIQUE (user_id, plan_id, billing_month, revision)
 );
 
 CREATE TABLE bill_explanation_attempts (

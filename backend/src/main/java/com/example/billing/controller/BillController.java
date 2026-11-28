@@ -25,6 +25,7 @@ import com.example.billing.service.BillingService;
 import com.example.billing.service.BillingService.GenerationResult;
 import com.example.billing.service.ExplanationService;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
 public class BillController {
@@ -43,18 +44,20 @@ public class BillController {
 	}
 
 	@GetMapping("/api/v1/me/bills/latest")
-	public LatestBills getLatestBills(@AuthenticationPrincipal UserDetails userDetails) {
-		return service.getLatestBills(userDetails.getUsername());
+	public LatestBills getLatestBills(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String planId) {
+		return service.getLatestBills(userDetails.getUsername(), planId);
 	}
 
 	@GetMapping("/api/v1/me/bills/history")
-	public BillHistoryPage getBillHistory(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String before) {
-		return service.getBillHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before));
+	public BillHistoryPage getBillHistory(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String before,
+			@RequestParam(required = false) String planId) {
+		return service.getBillHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before), planId);
 	}
 
 	@GetMapping("/api/v1/me/bills/{month}")
-	public Bill getBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month) {
-		return service.getBill(userDetails.getUsername(), YearMonth.parse(month));
+	public Bill getBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month,
+			@RequestParam(required = false) String planId) {
+		return service.getBill(userDetails.getUsername(), YearMonth.parse(month), planId);
 	}
 
 	@PostMapping("/api/v1/me/bills/{month}/explanation")
@@ -67,9 +70,18 @@ public class BillController {
 		return ResponseEntity.noContent().build();
 	}
 
-	@PostMapping("/api/v1/me/bills/{month}/generate")
-	public GenerationResult generateBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month) {
-		return service.generateBill(userDetails.getUsername(), YearMonth.parse(month));
+	public record GenerateBillRequest(String userId, String planId) {}
+
+	@PostMapping("/api/v1/bills/{month}/generate")
+	public GenerationResult generateBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month,
+			@RequestBody GenerateBillRequest request) {
+		if (request.userId() == null || request.userId().isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a user to generate a bill.");
+		}
+		if (request.planId() == null || request.planId().isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a plan to generate a bill.");
+		}
+		return service.generateBill(userDetails.getUsername(), request.userId(), request.planId(), YearMonth.parse(month));
 	}
 
 	@ExceptionHandler(ResponseStatusException.class)

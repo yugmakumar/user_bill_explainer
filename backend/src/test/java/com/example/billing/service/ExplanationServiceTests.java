@@ -15,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import com.example.billing.model.Bill;
+import com.example.billing.model.PlanTerms;
+import java.math.BigDecimal;
 import com.example.billing.repository.InMemoryExplanationRepository;
 import com.example.billing.repository.BillingRepositoryImpl;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -211,5 +213,35 @@ class ExplanationServiceTests {
 	private void assertStatus(int status) {
 		assertThatThrownBy(() -> service.explain(bill)).isInstanceOfSatisfying(ResponseStatusException.class,
 				ex -> assertThat(ex.getStatusCode().value()).isEqualTo(status));
+	}
+
+	@Test
+	void sendsRupeeAmountsWithTwoDecimalPlaces() {
+		var request = org.mockito.ArgumentCaptor.forClass(ChatCompletionCreateParams.class);
+		when(client.chat().completions().create(request.capture())).thenReturn(reply("Sample"));
+		var approved = verdict(false);
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenReturn(approved);
+
+		service.explain(bill);
+
+		assertThat(request.getValue().messages().getLast().asUser().content().asText()).isEqualTo(
+				"Month: Oct 2026. Total: ₹849.00. Plan: ₹499.00. Extra data: ₹150.00. Extra calls: ₹0.00. Roaming: ₹200.00.");
+	}
+
+	@Test
+	void leavesOutCallsAndRoamingWhenThePlanHasNone() {
+		var request = org.mockito.ArgumentCaptor.forClass(ChatCompletionCreateParams.class);
+		when(client.chat().completions().create(request.capture())).thenReturn(reply("Sample"));
+		var approved = verdict(false);
+		when(client.moderations().create(any(ModerationCreateParams.class))).thenReturn(approved);
+		var wifiTerms = new PlanTerms(new BigDecimal("1199"), 3300, new BigDecimal("50"), 0, BigDecimal.ZERO, BigDecimal.ZERO);
+		var wifiBill = new Bill(bill.billId(), bill.userId(), "WIFI-1199", bill.billingMonth(), bill.currency(),
+				bill.totalAmount(), bill.paymentStatus(), bill.breakdown(), bill.cycleStart(), bill.cycleEnd(),
+				bill.issuedAt(), bill.billStatus(), wifiTerms, bill.usage(), null, bill.revision());
+
+		service.explain(wifiBill);
+
+		assertThat(request.getValue().messages().getLast().asUser().content().asText()).isEqualTo(
+				"Month: Oct 2026. Total: ₹849.00. Plan: ₹499.00. Extra data: ₹150.00.");
 	}
 }
