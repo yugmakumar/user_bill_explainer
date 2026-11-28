@@ -27,7 +27,12 @@ public interface BillingRepository {
 	 * @param before only months earlier than this one, or {@code null} for no limit
 	 * @param n how many months to return, from 1 to {@link #MAX_LATEST_BILLS}
 	 */
-	List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId);
+	default List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId) {
+		return findLatestBills(userId, before, n, planId, false);
+	}
+
+	/** When includeNext is true, fetch one extra bill if available to detect a following page. */
+	List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId, boolean includeNext);
 
 	/** Returns the latest issued bill summary for each requested plan that has one. */
 	Map<String, BillSummary> findLatestBillSummaries(String userId, List<String> planIds);

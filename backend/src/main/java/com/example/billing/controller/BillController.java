@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.billing.model.Bill;
-import com.example.billing.dto.BillHistoryPage;
+import com.example.billing.dto.BillSummary;
 import com.example.billing.dto.LatestBills;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.example.billing.model.TelecomPlan;
@@ -49,9 +49,9 @@ public class BillController {
 	}
 
 	@GetMapping("/api/v1/me/bills/history")
-	public BillHistoryPage getBillHistory(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String before,
-			@RequestParam(required = false) String planId) {
-		return service.getBillHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before), planId);
+	public BillSummary getBillHistory(@AuthenticationPrincipal UserDetails userDetails, @RequestParam(required = false) String before,
+			@RequestParam(required = false) String planId, @RequestParam(defaultValue = "4") int count) {
+		return service.getBillHistory(userDetails.getUsername(), before == null ? null : YearMonth.parse(before), planId, count);
 	}
 
 	@GetMapping("/api/v1/me/bills/{month}")

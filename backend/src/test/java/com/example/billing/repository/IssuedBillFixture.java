@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import tools.jackson.databind.ObjectMapper;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -40,6 +41,7 @@ public class IssuedBillFixture {
 			YearMonth before = call.getArgument(1);
 			int n = call.getArgument(2);
 			String planId = call.getArgument(3);
+			boolean includeNext = call.getArgument(4);
 			return bills.stream()
 					.filter(bill -> bill.userId().equals(userId))
 					.filter(bill -> planId == null || planId.equals(bill.planId()) && "ISSUED".equals(bill.billStatus()))
@@ -47,8 +49,8 @@ public class IssuedBillFixture {
 					.collect(Collectors.toMap(Bill::billingMonth, bill -> bill,
 							(a, b) -> a.revision() >= b.revision() ? a : b))
 					.values().stream().sorted(Comparator.comparing(Bill::billingMonth).reversed())
-					.limit(n).toList();
-		}).when(repository).findLatestBills(anyString(), any(), anyInt(), any());
+					.limit(includeNext ? n + 1 : n).toList();
+		}).when(repository).findLatestBills(anyString(), any(), anyInt(), any(), anyBoolean());
 		doAnswer(call -> {
 			Bill bill = call.getArgument(0);
 			bills.add(bill);

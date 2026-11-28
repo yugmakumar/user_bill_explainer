@@ -219,6 +219,22 @@ class BillControllerTests {
 	}
 
 	@Test
+	void honorsBillHistoryCount() throws Exception {
+		String path = "/api/v1/me/bills/history";
+		mvc.perform(authenticatedGet(path).param("count", "1").param("before", "2026-10").param("planId", "PLAN-499"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.bills.length()").value(1))
+				.andExpect(jsonPath("$.bills[0].billingMonth").value("2026-09"))
+				.andExpect(jsonPath("$.nextBefore").value("2026-09"));
+		mvc.perform(authenticatedGet(path).param("count", "12")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.bills.length()").value(12)).andExpect(jsonPath("$.nextBefore").value("2025-11"));
+		mvc.perform(authenticatedGet(path).param("count", "12").param("before", "2026-01")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.bills.length()").value(12)).andExpect(jsonPath("$.nextBefore").doesNotExist());
+		for (String invalid : List.of("0", "13", "abc")) {
+			mvc.perform(authenticatedGet(path).param("count", invalid)).andExpect(status().isBadRequest());
+		}
+	}
+
+	@Test
 	void pagesIssuedHistoryNewestFirst() throws Exception {
 		String path = "/api/v1/me/bills/history";
 		mvc.perform(authenticatedGet(path)).andExpect(status().isOk())

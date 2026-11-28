@@ -16,7 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.example.billing.dto.BillHistoryPage;
+import com.example.billing.dto.BillSummary;
 import com.example.billing.dto.LatestBills;
 import com.example.billing.model.Bill;
 import com.example.billing.model.BillUsage;
@@ -120,15 +120,17 @@ public class BillingServiceImpl implements BillingService {
 	}
 
 	@Override
-	public BillHistoryPage getBillHistory(String email, YearMonth before, String planId) {
+	public BillSummary getBillHistory(String email, YearMonth before, String planId, int count) {
+		if (count < 1 || count > BillingRepository.MAX_LATEST_BILLS) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "count must be between 1 and " + BillingRepository.MAX_LATEST_BILLS);
+		}
 		var account = users.getUserByEmail(email);
-		final int pageSize = 4;
-		var page = repository.findLatestBills(account.userId(), before, pageSize + 1, planId);
-		var entries = page.stream().limit(pageSize)
-				.map(b -> new BillHistoryPage.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
+		var page = repository.findLatestBills(account.userId(), before, count, planId, true);
+		var entries = page.stream().limit(count)
+				.map(b -> new BillSummary.Entry(b.billId(), b.billingMonth(), b.cycleStart(), b.totalAmount(), b.currency(), b.breakdown()))
 				.toList();
-		String nextBefore = page.size() > pageSize ? page.get(pageSize - 1).billingMonth() : null;
-		return new BillHistoryPage(entries, nextBefore);
+		String nextBefore = page.size() > count ? page.get(count - 1).billingMonth() : null;
+		return new BillSummary(entries, nextBefore);
 	}
 
 	private record BillingPeriod(BillingCycle cycle, MonthlyUsage usage, LocalDate today) {}

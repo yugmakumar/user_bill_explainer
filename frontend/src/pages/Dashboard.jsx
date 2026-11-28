@@ -1,8 +1,10 @@
-import { useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { billPath, logout, generateBill, fetchIssuedBill, fetchBillHistory, useActiveUsers, useUserPlans, useBill, useCurrentUser, useBillHistoryBefore, useLatestBills, useDashboard, usePlan } from '../api/bills.js'
 
 import PayNow from '../components/PayNow.jsx'
 import { AttemptContext, newAttemptId } from '../api/attempt.js'
+
+const SelectedPlanContext = createContext(null)
 
 const monthLabel = (month, includeYear = true, style = 'long') => new Intl.DateTimeFormat('en-US', {
   month: style, year: includeYear ? 'numeric' : undefined, timeZone: 'UTC',
@@ -90,6 +92,7 @@ function PlanBillMessage({ bill, today }) {
 }
 
 function PlanCard({ data, latestBill, today }) {
+  const [, setSelectedPlan] = useContext(SelectedPlanContext)
   const money = currencyFormatter(data.currency)
   const allowances = [
     data.includedDataGb > 0 && `${data.includedDataGb} GB data`,
@@ -101,7 +104,7 @@ function PlanCard({ data, latestBill, today }) {
     {allowances.length > 0 && <p className="plan-summary">{allowances.join(' · ')}</p>}
     {latestBill && <PlanBillMessage bill={latestBill} today={today} />}
     <div className="bill-actions plan-actions">
-      <a className="action" href={billPath('#plan', data.planId)}>View Plan</a>
+      <a className="action" href={billPath('#plan', data.planId)} onClick={() => setSelectedPlan(data)}>View Plan</a>
       <a className="action primary" href={billPath('#bill', data.planId)}>View Bill</a>
     </div>
   </section>
@@ -123,15 +126,24 @@ function PlanFeature({ icon, children }) {
 }
 
 function PlanDetails({ planId }) {
+  const [selectedPlan] = useContext(SelectedPlanContext)
+  if (!planId) return <p role="alert">No plan selected.</p>
+  if (selectedPlan?.planId === planId) return <PlanFeatures data={selectedPlan} />
+  return <LoadPlanDetails planId={planId} />
+}
+
+function LoadPlanDetails({ planId }) {
   const [attempt, setAttempt] = useState(0)
   const plan = usePlan(planId, attempt)
-  if (!planId) return <p role="alert">No plan selected.</p>
   if (plan.status === 'loading') return <p role="status">Loading plan…</p>
   if (plan.status !== 'ready') return <section className="card" role="status">
     Plan details could not be loaded.<button onClick={() => setAttempt(value => value + 1)}>Retry</button>
   </section>
 
-  const data = plan.data
+  return <PlanFeatures data={plan.data} />
+}
+
+function PlanFeatures({ data }) {
   const money = currencyFormatter(data.currency)
   const features = [
     ['data', data.includedDataGb, <><strong>{data.includedDataGb} GB</strong> data</>],
@@ -521,6 +533,7 @@ function GenerationPage({ retry }) {
 }
 
 export default function Dashboard() {
+  const selectedPlanState = useState(null)
   const [hash, setHash] = useState(() => window.location.hash)
   const [route, query] = hash.split('?')
   const planId = new URLSearchParams(query).get('planId')
@@ -536,7 +549,9 @@ export default function Dashboard() {
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
-  return <BillVisit key={hash} planId={planId} detail={detail} selectedMonth={selectedMonth} generate={generate} planPage={planPage} />
+  return <SelectedPlanContext.Provider value={selectedPlanState}>
+    <BillVisit key={hash} planId={planId} detail={detail} selectedMonth={selectedMonth} generate={generate} planPage={planPage} />
+  </SelectedPlanContext.Provider>
 }
 
 function BillVisit({ planId, detail, selectedMonth, generate, planPage }) {

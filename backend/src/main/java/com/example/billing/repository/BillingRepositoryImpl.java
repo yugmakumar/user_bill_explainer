@@ -75,7 +75,7 @@ public class BillingRepositoryImpl implements BillingRepository {
 	}
 
 	@Override
-	public List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId) {
+	public List<Bill> findLatestBills(String userId, YearMonth before, int n, String planId, boolean includeNext) {
 		if (n < 1 || n > MAX_LATEST_BILLS) {
 			throw new IllegalArgumentException("n must be between 1 and " + MAX_LATEST_BILLS);
 		}
@@ -87,7 +87,7 @@ public class BillingRepositoryImpl implements BillingRepository {
 				ORDER BY billing_month DESC, revision DESC
 				LIMIT :limit
 				""").param("userId", userId).param("before", before == null ? "9999-12" : before.toString())
-				.param("planId", planId, java.sql.Types.VARCHAR).param("limit", n)
+				.param("planId", planId, java.sql.Types.VARCHAR).param("limit", includeNext ? n + 1 : n)
 				.query((row, index) -> mapper.readValue(row.getString("bill_snapshot"), Bill.class))
 				.list();
 	}

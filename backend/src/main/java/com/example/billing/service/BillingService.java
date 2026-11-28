@@ -7,7 +7,7 @@ import java.util.Optional;
 
 import org.springframework.web.server.ResponseStatusException;
 
-import com.example.billing.dto.BillHistoryPage;
+import com.example.billing.dto.BillSummary;
 import com.example.billing.dto.LatestBills;
 import com.example.billing.model.Bill;
 import com.example.billing.model.TelecomPlan;
@@ -68,10 +68,11 @@ public interface BillingService {
 	 * @param email the signed-in user’s email
 	 * @param before include only months earlier than this month, or use {@code null} for the first page
 	 * @param planId limits results to this plan, or all plans when null
-	 * @return up to four summaries and a {@code nextBefore} month for fetching the next page.
+	 * @param count number of bills requested, from 1 to 12
+	 * @return up to {@code count} summaries and a {@code nextBefore} month for fetching the next page.
 	 *         This month is {@code null} when the history is exhausted.
 	 */
-	BillHistoryPage getBillHistory(String email, YearMonth before, String planId);
+	BillSummary getBillHistory(String email, YearMonth before, String planId, int count);
 
 	/**
 	 * Looks up a telecom plan by its ID.
