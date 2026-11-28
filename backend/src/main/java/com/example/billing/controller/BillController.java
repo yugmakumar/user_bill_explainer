@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.example.billing.model.TelecomPlan;
 import com.example.billing.service.BillingService;
 import com.example.billing.service.BillingService.GenerationResult;
-import com.example.billing.service.ExplanationService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -30,11 +29,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 public class BillController {
 	private final BillingService service;
 
-	private final ExplanationService explanations;
-
-	public BillController(BillingService service, ExplanationService explanations) {
+	public BillController(BillingService service) {
 		this.service = service;
-		this.explanations = explanations;
 	}
 
 	@GetMapping("/api/v1/plans/{planId}")
@@ -57,16 +53,6 @@ public class BillController {
 	public Bill getBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month,
 			@RequestParam(required = false) String planId) {
 		return service.getBill(userDetails.getUsername(), YearMonth.parse(month), planId);
-	}
-
-	@PostMapping("/api/v1/me/bills/{month}/explanation")
-	public ResponseEntity<Void> explainBill(@AuthenticationPrincipal UserDetails userDetails, @PathVariable String month) {
-		var bill = service.getBill(userDetails.getUsername(), YearMonth.parse(month));
-		if (!"ISSUED".equals(bill.billStatus())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Issue the bill before requesting an explanation.");
-		}
-		explanations.explainIfMissing(bill);
-		return ResponseEntity.noContent().build();
 	}
 
 	public record GenerateBillRequest(String userId, String planId) {}

@@ -89,7 +89,7 @@ class BillGenerationTests {
 		when(strategy.getContext()).thenReturn(new SecurityContextImpl(auth));
 		var resolver = new AuthenticationPrincipalArgumentResolver();
 		resolver.setSecurityContextHolderStrategy(strategy);
-		return MockMvcBuilders.standaloneSetup(new BillController(service, explanationService))
+		return MockMvcBuilders.standaloneSetup(new BillController(service))
 				.setCustomArgumentResolvers(resolver).build();
 	}
 
@@ -127,19 +127,6 @@ class BillGenerationTests {
 	}
 
 	@Test
-	void generatesExplanationAfterIssuingAndSupportsExplicitRetries() throws Exception {
-		String path = OCTOBER + "/explanation";
-		apiAt("2026-10-21T18:29:59Z").perform(post(path)).andExpect(status().isConflict());
-		verifyNoInteractions(explanations);
-		var api = apiAt("2026-11-01T00:00:00Z");
-		api.perform(generateOctober()).andExpect(status().isOk());
-		api.perform(post(path)).andExpect(status().isNoContent()).andExpect(content().string(""));
-		api.perform(post(path)).andExpect(status().isNoContent()).andExpect(content().string(""));
-		verify(explanations).explain(any());
-		verify(explanations, times(2)).explainIfMissing(any());
-	}
-
-	@Test
 	void returnsServiceUnavailableWhenTheApiKeyIsMissing() throws Exception {
 		var history = explanationHistory;
 		var api = apiAt("2026-11-01T00:00:00Z", new ExplanationServiceImpl("", "test", Duration.ofSeconds(1), history));
@@ -158,7 +145,6 @@ class BillGenerationTests {
 		var now = Instant.now();
 		history.append(new BillExplanationRepository.Attempt(java.util.UUID.randomUUID(), attempt.billId(),
 				"v1", "test", now, now, "SUCCESS", "Your total is ₹749.", null, "omni-moderation-latest", "CLEAR", "v1"));
-		api.perform(post(OCTOBER + "/explanation")).andExpect(status().isNoContent());
 		assertThat(history.attempts).hasSize(2);
 		api.perform(get(OCTOBER)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.explanation").value("Your total is ₹749."));

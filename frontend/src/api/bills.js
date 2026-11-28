@@ -89,12 +89,6 @@ export async function confirmPayment(result, attemptId) {
   return response.json()
 }
 
-export async function explainBill(month, attemptId) {
-  const path = `${billsPath}/${encodeURIComponent(month)}/explanation`
-  const response = await fetchBilling(path, attemptId, undefined, 'POST')
-  if (!response.ok) throw new Error('Could not explain this bill')
-}
-
 export function useActiveUsers() {
   return useBillingResource('/api/v1/users/active')
 }
