@@ -39,10 +39,12 @@ The React dashboard sends requests to the Spring Boot API. During local developm
 
 The backend calculates charges from the customer's plan and daily usage. It stores accounts, plans, usage, issued bills, explanations, and payments in PostgreSQL. It calls OpenAI to explain a bill and Razorpay to create and check payments. Razorpay can also send payment updates directly to the backend.
 
+For diagrams of the components, the bill explanation steps, the payment flow, and the data model, plus every endpoint and who can call it, see [System Architecture](docs/architecture.md).
+
 ## 6. Design Decisions
 
 - **Keep the original charges.** Each issued bill stores the plan rates and usage used to calculate it. Generating the bill again creates a new revision, so the earlier figures remain available.
-- **Save the bill before asking for an explanation.** Customers can still view the bill if OpenAI is unavailable. A later request can retry a failed explanation or reuse a successful one.
+- **Save the bill before asking for an explanation.** Customers can still view the bill if OpenAI is unavailable. Viewing a bill shows the saved explanation, if one passed its checks, and does not call OpenAI again. To retry a failed explanation, generate the bill again. This creates a new revision with its own explanation.
 - **Reuse the payment order.** If a customer closes Checkout and tries again, the backend can reopen the pending order for that bill. If payment has already succeeded, it returns the saved result.
 
 ## 7. Local Setup Instructions
