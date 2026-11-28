@@ -9,7 +9,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -40,75 +39,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class ExplanationServiceImpl implements ExplanationService {
 	private static final Logger log = LoggerFactory.getLogger(ExplanationServiceImpl.class);
 
-	private static final String PROMPT_VERSION = "v8";
-	// The facts already contain every number the explanation may use (overage, rates, the change from
-	// last month), so the model only has to explain them, never calculate.
-	private static final String PROMPT = """
-			You are a friendly billing assistant. Explain the customer's bill to them in plain language, \
-			speaking to them directly as "you". Write 3 to 4 short sentences of plain text, with no lists or headings.
-			- Start with the month's total, saying it includes GST and how much when the GST is supplied, and the \
-			single biggest reason it is above the plan fee, or say that it is just the plan fee. Do not list every charge.
-			- If last month is supplied, say whether the total went up or down and by how much, and explain it with \
-			the changes from last month, biggest first. A charge that went down lowered the bill.
-			- If usage went over an allowance, say by how much and what the extra usage cost. Do not dwell on \
-			usage that stayed within the allowance.
-			- If there were extra charges, end with one short practical tip to avoid them, without naming any plan, \
-			price or offer that is not supplied.
-			Rules:
-			- Use only the supplied facts. Do not calculate new amounts or mention charges that are not supplied.
-			- Copy each amount exactly as supplied, including its currency and both decimal places.
-			- Write months exactly as supplied, using the abbreviated English month and four-digit year.
-			- Never mention IDs, phone numbers or other personal details.
-			The example conversations show the style only: never use their amounts or months.
-			""";
-
-	/** A made-up bill's facts and the explanation we want for it, sent before the real bill to show the style. */
-	private record Example(String facts, String reply) {}
-
-	// Made-up bills with no IDs or personal details. Their amounts follow the real calculation (18% GST)
-	// so the model never sees an example that contradicts the rules.
-	private static final List<Example> EXAMPLES = List.of(
-			// Over the data allowance, with roaming, and higher than last month.
-			new Example("""
-					Month: Mar 2026
-					Billing cycle: 1 Mar 2026 to 31 Mar 2026
-					Total: ₹824.82, including ₹125.82 GST
-					Plan fee: ₹399.00
-					Data: 14 GB used of 10 GB included; 4 GB extra at ₹40.00 per GB = ₹160.00
-					Calls: 60 minutes used of 300 minutes included; no extra charge
-					Roaming: 1 day at ₹140.00 per day = ₹140.00
-					Last month (Feb 2026): total ₹470.82, with no extra charges. This month's total is ₹354.00 higher
-					Changes from last month: extra data up ₹160.00, roaming up ₹140.00, GST up ₹54.00""",
-					"Your Mar 2026 bill is ₹824.82 including ₹125.82 GST, and most of it beyond your ₹399.00 plan fee comes from going 4 GB over "
-							+ "your data allowance, which added ₹160.00. A day of roaming added another ₹140.00, so your total "
-							+ "is ₹354.00 higher than Feb 2026, when you had no extra charges. Your calls stayed well within your "
-							+ "plan. If you often go past 10 GB, checking your data use mid-month can help you avoid these charges."),
-			// Only the plan fee and tax, and lower than last month: no tip.
-			new Example("""
-					Month: Jun 2026
-					Billing cycle: 1 Jun 2026 to 30 Jun 2026
-					Total: ₹470.82, including ₹71.82 GST
-					Plan fee: ₹399.00
-					Data: 8 GB used of 10 GB included; no extra charge
-					Calls: 120 minutes used of 300 minutes included; no extra charge
-					Last month (May 2026): total ₹565.22, with extra data ₹80.00. This month's total is ₹94.40 lower
-					Changes from last month: extra data down ₹80.00, GST down ₹14.40""",
-					"Your Jun 2026 bill is ₹470.82, which is just your ₹399.00 plan fee plus ₹71.82 GST. That is ₹94.40 lower "
-							+ "than May 2026, because you stayed within your data allowance this time and avoided the ₹80.00 "
-							+ "extra data charge. Your calls were also well within your plan."),
-			// Roaming is the main extra charge, and there is no last month to compare with.
-			new Example("""
-					Month: Aug 2026
-					Billing cycle: 1 Aug 2026 to 31 Aug 2026
-					Total: ₹1,119.82, including ₹170.82 GST
-					Plan fee: ₹599.00
-					Data: 18 GB used of 20 GB included; no extra charge
-					Calls: 450 minutes used of 400 minutes included; 50 minutes extra at ₹1.00 per minute = ₹50.00
-					Roaming: 3 days at ₹100.00 per day = ₹300.00""",
-					"Your Aug 2026 bill is ₹1,119.82 including ₹170.82 GST, and the biggest addition to your ₹599.00 plan fee is ₹300.00 for 3 days "
-							+ "of roaming. You also went 50 minutes over your call allowance, which added ₹50.00, while your data "
-							+ "stayed within your plan. If you travel often, checking roaming rates before your trip can help keep "
-							+ "your bill down."));
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
 	private final OpenAIClient client;
@@ -139,67 +69,11 @@ public class ExplanationServiceImpl implements ExplanationService {
 		var startedAt = Instant.now();
 		long start = System.nanoTime();
 		log.info("Bill explanation started: generationId={} billId={} model={} promptVersion={}",
-				id, bill.billId(), model, PROMPT_VERSION);
+				id, bill.billId(), model, ExplanationPrompt.VERSION);
 
-		String usedModel = model;
-		String facts = null;
-		String text = null;
-		String errorCode = null;
-		if (client == null) {
-			errorCode = "MISSING_API_KEY";
-		} else {
-			try {
-				var previous = findPreviousBill(bill, id);
-				// Kept so the reply's numbers can be checked against exactly what the model was given.
-				facts = facts(bill, previous);
-				var response = generate(facts);
-				text = response.choices().stream()
-						.filter(choice -> ChatCompletion.Choice.FinishReason.STOP.equals(choice.finishReason()))
-						.flatMap(choice -> choice.message().content().stream())
-						.filter(value -> !value.isBlank()).findFirst().orElse(null);
-				if (text == null) errorCode = "EMPTY_RESPONSE";
-				else usedModel = response.model();
-			} catch (RuntimeException ex) {
-				errorCode = ex instanceof OpenAIException ? "PROVIDER_ERROR" : "GENERATION_ERROR";
-				log.error("Bill explanation exception: generationId={} exception={} httpStatus={}", id,
-						ex.getClass().getSimpleName(), ex instanceof OpenAIServiceException error ? error.statusCode() : "none");
-			}
-		}
-
-		String piiStatus = "NOT_CHECKED";
-		String piiVersion = null;
-		if (errorCode == null) {
-			piiVersion = PiiChecker.VERSION;
-			try {
-				var detected = PiiChecker.detect(text);
-				if (detected.isPresent()) {
-					piiStatus = "DETECTED";
-					errorCode = "PII_DETECTED";
-					log.warn("Bill explanation blocked: generationId={} category={}", id, detected.get());
-				} else {
-					piiStatus = "CLEAR";
-				}
-			} catch (RuntimeException ex) {
-				piiStatus = "UNAVAILABLE";
-				errorCode = "PII_CHECK_UNAVAILABLE";
-				log.error("Bill PII check failed: generationId={} exception={}", id, ex.getClass().getSimpleName());
-			}
-		}
-
-		// Every number in the reply must appear in this bill's facts. Runs after the PII check, so a reply
-		// that contains personal details (often numbers) is still recorded as PII_DETECTED.
-		// A mismatch returns 503 like other failures: generating the bill again will usually succeed.
-		if (errorCode == null) {
-			var unsupported = NumberChecker.findUnsupported(text, facts);
-			if (unsupported.isPresent()) {
-				errorCode = "NUMBER_MISMATCH";
-				// A bill amount or usage figure is not personal data, and seeing it helps tune the prompt.
-				log.warn("Bill explanation blocked: generationId={} unsupportedNumber={}", id, unsupported.get());
-			}
-		}
-
-		var attempt = new Attempt(id, bill.billId(), PROMPT_VERSION, usedModel, startedAt, errorCode == null ? null : Instant.now(),
-				errorCode == null ? "PENDING_MODERATION" : "FAILED", errorCode == null ? text : null, errorCode, null, piiStatus, piiVersion);
+		var draft = draft(bill, id);
+		var attempt = draft.toAttempt(id, bill.billId(), startedAt);
+		String errorCode = draft.errorCode();
 		try {
 			history.append(attempt);
 			if (errorCode == null) {
@@ -220,7 +94,76 @@ public class ExplanationServiceImpl implements ExplanationService {
 			}
 			throw unavailable();
 		}
-		log.info("Bill explanation completed: generationId={} model={} durationMs={}", id, usedModel, durationMs);
+		log.info("Bill explanation completed: generationId={} model={} durationMs={}", id, attempt.model(), durationMs);
+	}
+
+	/** A generated explanation that passed the checks, or the error code of the first step that failed. */
+	private record Draft(String model, String text, String errorCode, String piiStatus) {
+		static Draft failed(String model, String errorCode, String piiStatus) {
+			return new Draft(model, null, errorCode, piiStatus);
+		}
+
+		/** A failed draft is finished now; one that passed finishes after moderation. */
+		Attempt toAttempt(UUID id, String billId, Instant startedAt) {
+			boolean failed = errorCode != null;
+			String piiVersion = "NOT_CHECKED".equals(piiStatus) ? null : PiiChecker.VERSION;
+			return new Attempt(id, billId, ExplanationPrompt.VERSION, model, startedAt, failed ? Instant.now() : null,
+					failed ? "FAILED" : "PENDING_MODERATION", text, errorCode, null, piiStatus, piiVersion);
+		}
+	}
+
+	/**
+	 * Generates the explanation, then checks it for personal details and for numbers that are not
+	 * in the bill's facts. Stops at the first step that fails.
+	 *
+	 * @param bill the bill to explain
+	 * @param id the explanation attempt ID, for logging
+	 * @return the explanation, or the error code and PII status of the step that failed
+	 */
+	private Draft draft(Bill bill, UUID id) {
+		if (client == null) return Draft.failed(model, "MISSING_API_KEY", "NOT_CHECKED");
+
+		String facts;
+		String text;
+		String usedModel;
+		try {
+			// Kept so the reply's numbers can be checked against exactly what the model was given.
+			facts = facts(bill, findPreviousBill(bill, id));
+			var response = generate(facts);
+			text = response.choices().stream()
+					.filter(choice -> ChatCompletion.Choice.FinishReason.STOP.equals(choice.finishReason()))
+					.flatMap(choice -> choice.message().content().stream())
+					.filter(value -> !value.isBlank()).findFirst().orElse(null);
+			usedModel = response.model();
+		} catch (RuntimeException ex) {
+			log.error("Bill explanation exception: generationId={} exception={} httpStatus={}", id,
+					ex.getClass().getSimpleName(), ex instanceof OpenAIServiceException error ? error.statusCode() : "none");
+			return Draft.failed(model, ex instanceof OpenAIException ? "PROVIDER_ERROR" : "GENERATION_ERROR", "NOT_CHECKED");
+		}
+		if (text == null) return Draft.failed(model, "EMPTY_RESPONSE", "NOT_CHECKED");
+
+		Optional<PiiChecker.Category> detected;
+		try {
+			detected = PiiChecker.detect(text);
+		} catch (RuntimeException ex) {
+			log.error("Bill PII check failed: generationId={} exception={}", id, ex.getClass().getSimpleName());
+			return Draft.failed(usedModel, "PII_CHECK_UNAVAILABLE", "UNAVAILABLE");
+		}
+		if (detected.isPresent()) {
+			log.warn("Bill explanation blocked: generationId={} category={}", id, detected.get());
+			return Draft.failed(usedModel, "PII_DETECTED", "DETECTED");
+		}
+
+		// Every number in the reply must appear in this bill's facts. Runs after the PII check, so a reply
+		// that contains personal details (often numbers) is still recorded as PII_DETECTED.
+		// A mismatch returns 503 like other failures: generating the bill again will usually succeed.
+		var unsupported = NumberChecker.findUnsupported(text, facts);
+		if (unsupported.isPresent()) {
+			// A bill amount or usage figure is not personal data, and seeing it helps tune the prompt.
+			log.warn("Bill explanation blocked: generationId={} unsupportedNumber={}", id, unsupported.get());
+			return Draft.failed(usedModel, "NUMBER_MISMATCH", "CLEAR");
+		}
+		return new Draft(usedModel, text, null, "CLEAR");
 	}
 
 	/**
@@ -334,10 +277,10 @@ public class ExplanationServiceImpl implements ExplanationService {
 	 * @return the completion returned by the provider
 	 */
 	private ChatCompletion generate(String facts) {
-		var request = ChatCompletionCreateParams.builder().model(model).store(false).addSystemMessage(PROMPT);
+		var request = ChatCompletionCreateParams.builder().model(model).store(false).addSystemMessage(ExplanationPrompt.SYSTEM);
 		// Each example is a user message with its facts and an assistant message with the wanted reply,
 		// so the model sees finished explanations before it writes the real one.
-		for (var example : EXAMPLES) {
+		for (var example : ExplanationPrompt.EXAMPLES) {
 			request.addUserMessage(example.facts()).addAssistantMessage(example.reply());
 		}
 		request.addUserMessage(facts);
