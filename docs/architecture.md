@@ -5,7 +5,7 @@ The dashboard has two parts. A React app in the browser handles display and PDF 
 ## System Diagram
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Browser["Browser: React 19 + Vite"]
     Pages["Login.jsx · Dashboard.jsx · PayNow.jsx"]
     Api["api/bills.js<br/>fetch · CSRF header · trace ID"]
@@ -79,7 +79,7 @@ flowchart LR
 Generating a bill saves a new revision first, so an OpenAI failure never blocks the bill. The explanation runs next, and every attempt is stored, whether it passed or failed.
 
 ```mermaid
-flowchart LR
+flowchart TB
   A["Bill revision saved<br/>BillingServiceImpl"] --> B["Build prompt<br/>month, currency, total, charges"]
   B --> C["Chat completion<br/>gpt-5.4-mini, 30 s timeout"]
   C --> D{PII check}
