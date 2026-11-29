@@ -19,6 +19,12 @@ spring:
     banner-mode: "off"
   application:
     name: billing
+  cache:
+    # Only caches named here exist; a misspelt cache name fails at startup.
+    cache-names: usersByEmail
+    caffeine:
+      # Users changed in SQL (disabled, role change) are seen after at most this delay.
+      spec: maximumSize=10000,expireAfterWrite=10m
   datasource:
     url: "jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:telcom_billing}"
     username: "${DB_USERNAME}"

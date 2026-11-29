@@ -41,7 +41,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
 	@Override
 	public UserDetails loadUserByUsername(String email) {
-		var account = users.findByEmail(email)
+		var account = users.findByEmailForLogin(email)
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
 		// Resolve grants at login so the API and UI use the same session authorities.
 		return org.springframework.security.core.userdetails.User.withUsername(account.email())

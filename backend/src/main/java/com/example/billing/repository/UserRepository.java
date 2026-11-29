@@ -3,6 +3,7 @@ package com.example.billing.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -39,7 +40,17 @@ public class UserRepository {
 				.list();
 	}
 
+	@Cacheable(cacheNames = "usersByEmail", key = "#email.toLowerCase()", unless = "#result == null")
 	public Optional<User> findByEmail(String email) {
+		return queryByEmail(email);
+	}
+
+	/** Uncached, so password resets and disabled accounts take effect at the next login. */
+	public Optional<User> findByEmailForLogin(String email) {
+		return queryByEmail(email);
+	}
+
+	private Optional<User> queryByEmail(String email) {
 		return db.sql(SELECT_USER + "WHERE lower(email) = lower(?)")
 				.param(email).query(USER_MAPPER).optional();
 	}

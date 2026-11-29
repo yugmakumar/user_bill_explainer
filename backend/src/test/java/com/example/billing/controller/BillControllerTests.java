@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.cache.type=none")
 @AutoConfigureMockMvc
 class BillControllerTests {
 	private static final String PATH = "/api/v1/me/bills/{month}";
@@ -85,6 +85,7 @@ class BillControllerTests {
 	private void stubAccount(boolean enabled) {
 		var account = new User(1L, EMAIL, HASH, "CUST-001", "Alice", enabled, 1, "USER");
 		doReturn(Optional.of(account)).when(users).findByEmail(EMAIL);
+		doReturn(Optional.of(account)).when(users).findByEmailForLogin(EMAIL);
 	}
 
 	private MockHttpSession session;
@@ -128,6 +129,7 @@ class BillControllerTests {
 
 		var admin = new User(2L, "admin@example.test", HASH, "CUST-002", "Admin", true, 1, "USER, ADMIN");
 		doReturn(Optional.of(admin)).when(users).findByEmail(admin.email());
+		doReturn(Optional.of(admin)).when(users).findByEmailForLogin(admin.email());
 		var adminLogin = mvc.perform(login(admin.email(), PASSWORD)).andExpect(redirectedUrl("/")).andReturn();
 		var adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
 		var adminCookie = mvc.perform(get(access).session(adminSession)).andExpect(status().isOk())
@@ -210,6 +212,7 @@ class BillControllerTests {
 				.andExpect(jsonPath("$.billingMonth").value("2026-10"));
 		var bob = new User(2L, "bob@example.test", HASH, "CUST-002", "Bob", true, 22, "USER");
 		doReturn(Optional.of(bob)).when(users).findByEmail(bob.email());
+		doReturn(Optional.of(bob)).when(users).findByEmailForLogin(bob.email());
 		var bobSession = (MockHttpSession) mvc.perform(login(bob.email(), PASSWORD)).andExpect(redirectedUrl("/"))
 				.andReturn().getRequest().getSession(false);
 		mvc.perform(get("/api/v1/me/bills/latest").session(bobSession)).andExpect(status().isNotFound());

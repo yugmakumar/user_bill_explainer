@@ -24,7 +24,7 @@ class UserDetailsServiceTests {
 		var users = mock(UserRepository.class);
 		var account = new User(1L, "alice@example.test", "hash", "CUST-001",
 				"Alice", true, 1, roles);
-		when(users.findByEmail(account.email())).thenReturn(Optional.of(account));
+		when(users.findByEmailForLogin(account.email())).thenReturn(Optional.of(account));
 
 		var login = new UserDetailsServiceImpl(users).loadUserByUsername(account.email());
 
